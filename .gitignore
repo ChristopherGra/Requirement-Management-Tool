@@ -1,9 +1,9 @@
 # Development Environment
-rm_env/
+*_env/
 __pycache__/
 .vscode/
-dev_scripts/
-tests/
+/dev_scripts/
+/tests/
 .pytest_cache/
 
 # local configuration filess
@@ -20,14 +20,28 @@ INTERNAL_DOCS*
 .github
 
 # Processors
-processors/
+/processors/*
+!processors/__init__.py
 !processors/excel_processor.py
 !processors/pdf_processor.py
 
 # Data Directories
-archive/
+/archive/
 requirement_documents/*
-output/*.csv
+data/
+*.db
+*.sqlite*
+# all generated output except the shipped example
+output/*
+!output/example/
+UI/output/
+# configs reference private documents; only the example ships
+*.cfg
+!example.cfg
+# private notes / scratch
+RM_Notes.txt
+testfile
+*@*
 
 # Sample Files (keep these)
 !requirement_documents/samples/sample_requirements_specification.pdf
