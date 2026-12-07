@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Settings — {{ document.label }} — {{ project.code }}{% endblock %}
+{% block content %}
+{% set nav_active = 'overview' %}
+{% include "_project_nav.html" %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb">
+  <li class="breadcrumb-item"><a href="/projects/{{ project.slug }}/documents/{{ document.id }}/requirements">{{ document.label }}</a></li>
+  <li class="breadcrumb-item active">Settings</li>
+</ol></nav>
+
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header">Document settings — {{ document.label }}</div>
+      <div class="card-body">
+        <form method="post" action="/projects/{{ project.slug }}/documents/{{ document.id }}/settings">
+          <div class="mb-2">
+            <label class="form-label">Label <span class="text-danger">*</span></label>
+            <input class="form-control" name="label" value="{{ document.label }}" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Title</label>
+            <input class="form-control" name="title" value="{{ document.title }}">
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label">Document code</label>
+              <input class="form-control" name="doc_code" value="{{ document.doc_code }}">
+            </div>
+            <div class="col-3">
+              <label class="form-label">Revision</label>
+              <input class="form-control" name="revision" value="{{ document.revision }}">
+            </div>
+            <div class="col-3">
+              <label class="form-label">Level</label>
+              <input class="form-control" name="hierarchy_level" type="number" min="0"
+                     value="{{ document.hierarchy_level if document.hierarchy_level is not none else '' }}">
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Kind</label>
+            <select class="form-select" name="source_kind">
+              <option value="third_party" {% if document.source_kind == 'third_party' %}selected{% endif %}>third party</option>
+              <option value="internal" {% if document.source_kind == 'internal' %}selected{% endif %}>internal</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Superseded by</label>
+            <select class="form-select" name="superseded_by">
+              <option value="">— not superseded —</option>
+              {% for d in others %}
+              <option value="{{ d.id }}" {% if document.superseded_by_id == d.id %}selected{% endif %}>{{ d.label }}{% if d.revision %} ({{ d.revision }}){% endif %}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">
+              Naming the document that replaced this one disables it: its requirements are withdrawn and
+              stay only as the record of the old identifiers. Requirements that still name one of them
+              as parent are listed in Resolve.
+            </div>
+          </div>
+          {% if document.original_filename %}
+          <p class="text-muted small mb-3">
+            Imported from <span class="mono">{{ document.original_filename }}</span>
+            {% if document.sheet_name %}, sheet <span class="mono">{{ document.sheet_name }}</span>{% endif %}
+            {% if document.imported_at %} on {{ document.imported_at.strftime('%Y-%m-%d %H:%M') }}{% endif %}
+          </p>
+          {% endif %}
+          <div class="d-flex gap-2">
+            <button class="btn btn-primary">Save settings</button>
+            <a class="btn btn-outline-secondary" href="/projects/{{ project.slug }}">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    {% if document.stored_path %}
+    <div class="card mt-4">
+      <div class="card-header">Column mapping</div>
+      <div class="card-body">
+        <p class="text-muted small">
+          Re-open the mapping against the file this document was imported from and re-run the import.
+          Use it when a source column landed in the wrong field — the corrected values come from the file,
+          so the fix is not typed row by row.
+        </p>
+        {% if document.mapping_dict() %}
+        <p class="mb-2">
+          {% for src, tgt in document.mapping_dict().items() if tgt != 'skip' %}
+          <span class="badge text-bg-light border me-1 mb-1">{{ src }} → <strong>{{ tgt }}</strong></span>
+          {% endfor %}
+        </p>
+        {% else %}
+        <p class="text-muted small mb-2">
+          No mapping was recorded for this import — it predates the mapping being stored, so the form
+          opens with the automatic mapping instead.
+        </p>
+        {% endif %}
+        <a class="btn btn-outline-primary btn-sm"
+           href="/projects/{{ project.slug }}/documents/{{ document.id }}/remap">Re-map columns</a>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,582 @@
+/* University of Vienna corporate design (Corporate Design Manual 2025/2026).
+   Primary palette only (blue + gray, per percentage tints) — the manual's
+   own secondary accents (orange etc.) clash with the house blue and are
+   deliberately not used here. */
+:root {
+  --uniwien-blue: #0063A6;       /* brand blue: solid fills, paired with white text */
+  --uniwien-blue-dark: #004b7d;  /* hover/active shade of the brand blue */
+  --uniwien-blue-light: #66a1ca; /* light tint: text/links sitting on a dark bg */
+  --uniwien-gray: #666666;
+
+  --row-tint-a: rgba(0, 99, 166, 0.08);
+  --row-tint-b: rgba(102, 102, 102, 0.10);
+  --row-context-tint: rgba(102, 102, 102, 0.10);
+
+  /* Retheme Bootstrap's own primary/info/link colors to the CI blue.
+     --bs-primary etc. are plain CSS vars, so this cascades to every
+     component that reads them (focus rings, .bg-primary-subtle, ...).
+     Components that bake their color in as static hex at build time
+     (.btn-primary, form focus borders, ...) are overridden below. */
+  --bs-primary: var(--uniwien-blue);
+  --bs-primary-rgb: 0, 99, 166;
+  --bs-primary-text-emphasis: var(--uniwien-blue-dark);
+  --bs-primary-bg-subtle: #d6e7f1;
+  --bs-primary-border-subtle: #a8cbe0;
+  --bs-link-color: var(--uniwien-blue);
+  --bs-link-color-rgb: 0, 99, 166;
+  --bs-link-hover-color: var(--uniwien-blue-dark);
+  --bs-link-hover-color-rgb: 0, 75, 125;
+
+  --bs-info: var(--uniwien-blue-light);
+  --bs-info-rgb: 102, 161, 202;
+  --bs-info-text-emphasis: var(--uniwien-blue-dark);
+  --bs-info-bg-subtle: #e3eef5;
+  --bs-info-border-subtle: #b9d6e7;
+}
+
+[data-bs-theme="dark"] {
+  --row-tint-a: rgba(102, 161, 202, 0.16);
+  --row-tint-b: rgba(255, 255, 255, 0.06);
+  --row-context-tint: rgba(255, 255, 255, 0.05);
+
+  /* Bootstrap only re-tints the *-text-emphasis / link / *-subtle
+     variants for dark mode, not --bs-primary itself — solid fills keep
+     their brand color in both themes. Mirror that here. */
+  --bs-link-color: var(--uniwien-blue-light);
+  --bs-link-color-rgb: 102, 161, 202;
+  --bs-link-hover-color: #8cb9d7;
+  --bs-link-hover-color-rgb: 140, 185, 215;
+  --bs-primary-text-emphasis: var(--uniwien-blue-light);
+  --bs-primary-bg-subtle: #06263d;
+  --bs-primary-border-subtle: #0d4a72;
+
+  --bs-info-text-emphasis: var(--uniwien-blue-light);
+  --bs-info-bg-subtle: #06263d;
+  --bs-info-border-subtle: #0d4a72;
+}
+
+.btn-primary {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: var(--uniwien-blue);
+  --bs-btn-border-color: var(--uniwien-blue);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--uniwien-blue-dark);
+  --bs-btn-hover-border-color: var(--uniwien-blue-dark);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--uniwien-blue-dark);
+  --bs-btn-active-border-color: var(--uniwien-blue-dark);
+  --bs-btn-disabled-bg: var(--uniwien-blue);
+  --bs-btn-disabled-border-color: var(--uniwien-blue);
+  --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--uniwien-blue);
+  --bs-btn-border-color: var(--uniwien-blue);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--uniwien-blue);
+  --bs-btn-hover-border-color: var(--uniwien-blue);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--uniwien-blue);
+  --bs-btn-active-border-color: var(--uniwien-blue);
+  --bs-btn-disabled-color: var(--uniwien-blue);
+  --bs-btn-disabled-border-color: var(--uniwien-blue);
+  --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+}
+.btn-info {
+  --bs-btn-color: #000;
+  --bs-btn-bg: var(--uniwien-blue-light);
+  --bs-btn-border-color: var(--uniwien-blue-light);
+}
+.btn-outline-info {
+  --bs-btn-color: var(--uniwien-blue-light);
+  --bs-btn-border-color: var(--uniwien-blue-light);
+  --bs-btn-hover-bg: var(--uniwien-blue-light);
+  --bs-btn-hover-border-color: var(--uniwien-blue-light);
+}
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  border-color: var(--uniwien-blue-light);
+  box-shadow: 0 0 0 0.25rem rgba(var(--bs-primary-rgb), 0.25);
+}
+.form-check-input:checked {
+  background-color: var(--uniwien-blue);
+  border-color: var(--uniwien-blue);
+}
+.dropdown-item.active,
+.dropdown-item:active {
+  background-color: var(--uniwien-blue);
+}
+
+.navbar-uniwien {
+  background-color: #fff;
+  border-bottom: 3px solid var(--uniwien-blue);
+}
+.navbar-uniwien .navbar-brand {
+  color: var(--uniwien-blue);
+  font-weight: 600;
+}
+.navbar-logo {
+  height: 42px;
+  width: auto;
+}
+.navbar-logo-dark {
+  display: none;
+}
+[data-bs-theme="dark"] .navbar-uniwien {
+  background-color: var(--bs-body-bg);
+}
+[data-bs-theme="dark"] .navbar-uniwien .navbar-brand {
+  color: var(--uniwien-blue-light);
+}
+[data-bs-theme="dark"] .navbar-logo-light {
+  display: none;
+}
+[data-bs-theme="dark"] .navbar-logo-dark {
+  display: inline;
+}
+
+.theme-toggle .theme-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+/* Project view tabs (Overview / Flowdown trace / Resolve / Change log) —
+   the views a project is switched between; the Import action sits apart
+   as a solid-blue button in the header row above. */
+.project-tabs .nav-link {
+  color: var(--bs-body-color);
+  padding: 0.35rem 1.1rem;
+  border-top-width: 3px;
+}
+.project-tabs .nav-link:hover {
+  color: var(--bs-link-color);
+}
+.project-tabs .nav-link.active {
+  color: var(--bs-primary-text-emphasis);
+  font-weight: 600;
+  border-top-color: var(--uniwien-blue);
+}
+
+/* Wide tables scroll inside their own box instead of with the page: on a
+   several-hundred-row table a page-level scroll parks the horizontal bar
+   below the last row, out of reach. Capping the box to the visible height
+   keeps that bar on screen and gives the sticky header row something to
+   stick to. table-interactions.js refines the cap to the space actually
+   left below the box; this is the (no-JS) fallback. */
+.table-responsive {
+  overflow-x: scroll; /* always-visible, CI-blue horizontal scrollbar */
+  overflow-y: auto;
+  max-height: max(18rem, calc(100vh - 20rem));
+  scrollbar-width: auto;
+  scrollbar-color: var(--uniwien-blue) #e9ecef;
+}
+.table-responsive::-webkit-scrollbar {
+  height: 14px;
+  width: 14px;
+}
+.table-responsive::-webkit-scrollbar-track {
+  background: #e9ecef;
+}
+.table-responsive::-webkit-scrollbar-thumb {
+  background-color: var(--uniwien-blue);
+  border-radius: 8px;
+  border: 3px solid #e9ecef;
+}
+[data-bs-theme="dark"] .table-responsive {
+  scrollbar-color: var(--uniwien-blue-light) var(--bs-tertiary-bg);
+}
+[data-bs-theme="dark"] .table-responsive::-webkit-scrollbar-track {
+  background: var(--bs-tertiary-bg);
+}
+[data-bs-theme="dark"] .table-responsive::-webkit-scrollbar-thumb {
+  background-color: var(--uniwien-blue-light);
+  border-color: var(--bs-tertiary-bg);
+}
+
+.cell-truncate {
+  max-width: 28rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.table-reqs td, .table-reqs th {
+  font-size: 0.875rem;
+  vertical-align: middle;
+}
+textarea.form-control {
+  min-height: 6rem;
+}
+.mono {
+  font-family: var(--bs-font-monospace);
+  font-size: 0.85em;
+}
+
+/* Resizable columns.
+
+   Fixed layout is what makes a resize local: the <th> widths are binding, so
+   the table grows past its container into the scroll box instead of being
+   squeezed to fit — widening one column no longer steals from its neighbours.
+   The widths live on the <th> rather than in a <colgroup> because columns are
+   hidden by class, and a colgroup would then be one entry longer than the rows
+   and shift every width along by one.
+
+   A trailing auto-width spacer column absorbs any leftover space. Without it
+   the table is stretched to its container, and the fixed algorithm then
+   distributes the slack across the real columns — so hiding a few columns and
+   dragging one would shrink all the others again, which is the bug this rework
+   exists to remove. The spacer collapses to zero once the columns outgrow the
+   container. */
+.table-reqs {
+  table-layout: fixed;
+  width: 100%;
+}
+.table-reqs th.c-spacer,
+.table-reqs td.c-spacer {
+  width: auto;
+  padding: 0;
+}
+.table-reqs th {
+  position: relative;
+  overflow: hidden;
+  /* Header labels wrap between words, never inside one — the inherited
+     break-word turned "Applicability" into "Applicab / ility". Column widths
+     are set to fit each label's longest word. */
+  overflow-wrap: normal;
+}
+.table-reqs td {
+  overflow: hidden;  /* fixed layout lets content spill into the next cell */
+}
+
+/* Hidden columns: table-interactions.js generates ".table-reqs.hide-col
+   .c-<key> { display: none }" per hidden column into its own <style>
+   element, rather than a static rule here — see setHiddenStyle(). */
+
+/* Sortable headers */
+.th-sort {
+  color: inherit;
+  text-decoration: none;
+}
+.th-sort:hover {
+  color: inherit;
+  text-decoration: underline;
+}
+.table-reqs thead th.sorted {
+  background-color: var(--uniwien-blue-dark);
+}
+.sort-arrow {
+  font-size: 0.7em;
+}
+
+/* The ID column stays put while the rest scrolls sideways — with a table that
+   is deliberately wider than the viewport, a Compliance value halfway right is
+   unreadable without the requirement it belongs to. */
+.table-reqs th.c-req_key,
+.table-reqs td.c-req_key {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background-clip: padding-box;
+}
+.table-reqs thead th.c-req_key {
+  z-index: 4; /* above both the sticky header and the sticky column */
+}
+.table-reqs tbody td.c-req_key::after {
+  /* border-collapse drops the right border of a sticky cell once it overlaps
+     the scrolled content; redrawn as a shadow, which sticky does keep. */
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--bs-border-color);
+}
+
+/* A traced value the Direct Links can't fully account for: contributors sit
+   deeper than the one hop this table expands (CONTEXT.md, "Direct Links"). */
+.deeper {
+  cursor: help;
+  white-space: nowrap;
+  font-size: 0.75em;
+  padding: 0 0.2rem;
+  border: 1px solid currentColor;
+  border-radius: 0.6rem;
+  opacity: 0.8;
+}
+
+/* Prose cells: clamped to a few lines, opening on click. The editable ones
+   open as a textarea, so reading in full and editing are one state. */
+.cell-editable {
+  cursor: text;
+}
+.cell-editable:hover {
+  outline: 1px dashed var(--bs-border-color);
+  outline-offset: 2px;
+}
+.cell-edit-area {
+  width: 100%;
+  min-height: 6rem;
+  font-size: inherit;
+}
+tr.row-saving {
+  opacity: 0.55;
+}
+tr.row-saved > td {
+  animation: row-saved-flash 1.2s ease-out;
+}
+@keyframes row-saved-flash {
+  from { background-color: var(--bs-success-bg-subtle); }
+  to { background-color: transparent; }
+}
+
+/* Expanded Direct Link rows: the neighbour's own row, indented and tinted. */
+.link-row > td {
+  border-top: none;
+  background: var(--row-context-tint) !important;
+}
+.col-resize-handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 2;
+  touch-action: none;
+}
+.col-resize-handle:hover {
+  background: var(--bs-primary);
+  opacity: 0.4;
+}
+body.col-resizing,
+body.col-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+/* Prose shown in full, wrapping to column width (Resolve view) */
+.wrap-cell {
+  white-space: normal;
+  word-break: break-word;
+}
+
+/* Requirement rows alternate between tints of the university's primary
+   blue and gray, per the CD manual's own guidance that percentage tints
+   of blue/gray (not the secondary accents) suit tables. Keyed on the
+   tbody so expanded Direct Link rows in between don't throw off the
+   alternation. */
+/* The header row stays put while rows scroll under it. The solid blue fill
+   is what makes that legible (a see-through sticky header shows the rows
+   travelling behind it), and since the table is border-collapse the header's
+   own bottom border scrolls away with the rows — it is redrawn here as an
+   inset shadow, which sticky positioning does keep. */
+.table-reqs thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3; /* above the .col-resize-handle of the cells scrolling past */
+  background-color: var(--uniwien-blue);
+  color: #fff;
+  border-color: var(--uniwien-blue-dark);
+  box-shadow: inset 0 -2px 0 var(--uniwien-blue-dark);
+}
+.table-reqs thead th.text-secondary {
+  color: rgba(255, 255, 255, 0.75) !important;
+}
+.table-reqs tbody.req-group:nth-of-type(odd) > tr:not(.link-row) > td {
+  background-color: var(--row-tint-a);
+}
+.table-reqs tbody.req-group:nth-of-type(even) > tr:not(.link-row) > td {
+  background-color: var(--row-tint-b);
+}
+.link-toggle {
+  text-decoration: none;
+  font-size: 0.8rem;
+}
+.link-toggle.active {
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+/* Trace view: cells hold whole ancestor families, so rows only stay readable
+   when their content is collapsed by default. Key lists show "first … +n"
+   until opened, then one key per line; long prose is clamped to a few lines
+   and opens on click. Both keep the row height bounded, which is what lets
+   the level columns line up across rows. */
+/* Fixed layout, unlike the requirements table: trace cells hold short keys, so
+   an auto layout shrinks every column to its content and squeezes Title and
+   Definition to a few characters. Fixed makes the colgroup widths binding —
+   the table then overflows into its scroll box instead of collapsing. */
+.table-trace {
+  table-layout: fixed;
+}
+.table-trace td {
+  vertical-align: top;
+  overflow: hidden;
+}
+.key-list-toggle {
+  text-decoration: none;
+  font-size: 0.8rem;
+  text-align: left;
+  white-space: nowrap;
+}
+.key-list-all {
+  display: none;
+}
+.key-list.open > .key-list-all {
+  display: block;
+}
+.key-list-all > div {
+  white-space: nowrap;
+}
+.key-list:not(.open) .key-list-collapse,
+.key-list.open .key-list-summary {
+  display: none;
+}
+.cell-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+  word-break: break-word;
+}
+.cell-clamp:not(:empty) {
+  cursor: pointer;
+}
+.cell-clamp.open {
+  display: block;
+}
+
+/* Resolve view: review rows carry every badge and button of their state
+   machine, and the row's data-state picks the ones that apply. The rendered
+   markup is therefore independent of the current decision, which is what lets
+   resolve-actions.js restate a row after a background save — no reload, no
+   markup built in JavaScript. */
+.state-row [data-badge],
+.state-row [data-act] {
+  display: none;
+}
+.state-row[data-state="open"] [data-badge="open"],
+.state-row[data-state="implement"] [data-badge="implement"],
+.state-row[data-state="not_applicable"] [data-badge="not_applicable"],
+.state-row[data-state="external"] [data-badge="external"],
+.state-row[data-state="missing_doc"] [data-badge="missing_doc"] {
+  display: inline-block;
+}
+/* Every action except the one the row is already in */
+.state-row[data-state="open"] [data-act]:not([data-act="open"]),
+.state-row[data-state="implement"] [data-act]:not([data-act="implement"]),
+.state-row[data-state="not_applicable"] [data-act]:not([data-act="not_applicable"]),
+.state-row[data-state="external"] [data-act]:not([data-act="external"]),
+.state-row[data-state="missing_doc"] [data-act]:not([data-act="missing_doc"]) {
+  display: inline-block;
+}
+/* Confirmation of a background save: without a page reload the changed badge
+   is the only feedback, so the row itself acknowledges the write. */
+/* Painted as an inset shadow, not a background: the row tints below are
+   background-color rules, and the flash must not fight them. */
+@keyframes state-saved-flash {
+  from { box-shadow: inset 0 0 0 100vh var(--bs-success-bg-subtle); }
+  to { box-shadow: inset 0 0 0 100vh transparent; }
+}
+.state-row.state-saved > td {
+  animation: state-saved-flash 1.2s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .state-row.state-saved > td {
+    animation: none;
+  }
+}
+.group-header {
+  cursor: pointer;
+}
+.group-header .group-toggle-btn {
+  pointer-events: none; /* the whole header row is the click target */
+}
+
+/* Glossary acronyms, marked up by acronym-tooltip.js. Underlined rather than
+   colored: these sit inside requirement prose that already carries links and
+   traced-value grays, and another text color there reads as another category
+   of thing. */
+.acronym {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--uniwien-blue);
+  text-underline-offset: 0.15em;
+  cursor: help;
+}
+[data-bs-theme="dark"] .acronym {
+  text-decoration-color: var(--uniwien-blue-light);
+}
+
+/* PDF import: page-drop thumbnail strip and header/footer crop overlay */
+.pdf-thumb-strip {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 4px;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.375rem;
+  margin-bottom: 0.75rem;
+}
+.pdf-thumb {
+  height: 80px;
+  flex: none;
+  cursor: pointer;
+  border: 2px solid transparent;
+  border-radius: 0.2rem;
+}
+.pdf-thumb.excluded {
+  opacity: 0.3;
+  border-color: var(--bs-danger);
+}
+.pdf-crop-stage {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  border: 1px solid var(--bs-border-color);
+  margin-bottom: 0.75rem;
+}
+.pdf-crop-stage img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.crop-shade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+.crop-shade-top {
+  top: 0;
+}
+.crop-shade-bottom {
+  bottom: 0;
+}
+.crop-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 6px;
+  margin-top: -3px;
+  cursor: row-resize;
+  background: var(--bs-primary);
+  opacity: 0.6;
+  touch-action: none;
+}
+.crop-line:hover {
+  opacity: 1;
+}
+body.crop-dragging,
+body.crop-dragging * {
+  cursor: row-resize !important;
+  user-select: none !important;
+}
+
+/* Word diff on the Superseded view: removed words struck in the muted gray,
+   added words on the light blue tint — the two CI hues, no third colour. */
+.diff-del { text-decoration: line-through; color: var(--bs-secondary-color); }
+.diff-ins { background: var(--bs-primary-bg-subtle); text-decoration: none; border-radius: 2px; }

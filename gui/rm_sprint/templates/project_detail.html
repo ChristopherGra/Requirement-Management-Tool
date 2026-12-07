@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}{{ project.code }} — RM-SPRINT{% endblock %}
+{% block content %}
+{% set nav_active = 'overview' %}
+{% include "_project_nav.html" %}
+{% if project.description %}<p class="text-muted">{{ project.description }}</p>{% endif %}
+
+{% if parent_open %}
+<div class="alert alert-warning py-2">
+  {{ parent_open }} unresolved parent reference(s) in derived documents await review
+  (legit external, or a document still to be imported).
+  <a href="/projects/{{ project.slug }}/resolve">Review in Resolve</a>.
+</div>
+{% endif %}
+{% if open_count %}
+<div class="alert alert-info py-2">
+  {{ open_count }} requirement(s) without flowdown await a resolution decision.
+  <a href="/projects/{{ project.slug }}/resolve">Review in Resolve</a>.
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Documents (flowdown hierarchy)</span>
+        <span class="small text-muted">level 0 = most abstract</span>
+      </div>
+      {# auto layout: .table-reqs is fixed-layout for the requirements table, and
+         here the fixed widths left Title 0px wide — one letter per line #}
+      <div class="table-responsive">
+      <table class="table table-hover table-reqs mb-0" style="table-layout: auto">
+        <thead>
+          <tr>
+            <th style="width: 3.5rem">Level</th><th style="width: 7rem">Label</th><th style="min-width: 16rem">Title</th>
+            <th style="width: 15rem">Code / Rev</th><th style="width: 6rem">Kind</th>
+            <th class="text-end" style="width: 4rem">Active</th><th class="text-end" style="width: 4.5rem">Deleted</th>
+            <th style="width: 12rem">Imported</th><th style="width: 10rem"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in documents %}
+          <tr>
+            <td>{{ d.hierarchy_level if d.hierarchy_level is not none else '—' }}</td>
+            <td class="fw-semibold"><a href="/projects/{{ project.slug }}/documents/{{ d.id }}/requirements">{{ d.label }}</a></td>
+            <td style="overflow-wrap: anywhere">{{ d.title }}
+              {% if d.superseded_by %}<a class="badge text-bg-secondary text-decoration-none" href="/projects/{{ project.slug }}/superseded?doc={{ d.id }}"
+                 title="Compare with what replaced it">superseded by {{ d.superseded_by.label }}</a>{% endif %}</td>
+            <td>{{ d.doc_code }}{% if d.revision %} <span class="badge text-bg-secondary">{{ d.revision }}</span>{% endif %}</td>
+            <td><span class="badge {{ 'text-bg-info' if d.source_kind == 'third_party' else 'text-bg-success' }}">{{ d.source_kind.replace('_', ' ') }}</span></td>
+            <td class="text-end"><a href="/projects/{{ project.slug }}/documents/{{ d.id }}/requirements">{{ req_counts.get(d.id, 0) }}</a></td>
+            <td class="text-end">{{ deleted_counts.get(d.id, 0) }}</td>
+            <td>{{ d.imported_at.strftime('%Y-%m-%d %H:%M') if d.imported_at else '—' }}</td>
+            <td class="text-end text-nowrap">
+              <a class="btn btn-sm btn-outline-secondary" href="/projects/{{ project.slug }}/documents/{{ d.id }}/settings">Settings</a>
+              <form method="post" action="/projects/{{ project.slug }}/documents/{{ d.id }}/delete" class="d-inline"
+                    onsubmit="return confirm('Delete document {{ d.label }} and all its requirements?');">
+                <button class="btn btn-sm btn-outline-danger">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="9" class="text-muted text-center py-4">
+            No documents yet — <a href="/projects/{{ project.slug }}/import">import a requirements file</a>
+            or create an empty document for internal requirements.
+          </td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Recent changes</div>
+      <table class="table table-sm table-reqs mb-0">
+        <tbody>
+          {% for c in recent_changes %}
+          <tr>
+            <td class="text-nowrap text-muted">{{ c.changed_at.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td class="mono">{{ c.req_key }}</td>
+            <td>{{ c.field }}</td>
+            <td class="cell-truncate"><span class="text-danger">{{ c.old_value[:60] }}</span> → <span class="text-success">{{ c.new_value[:60] }}</span></td>
+            <td><span class="badge text-bg-light">{{ c.source }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td class="text-muted text-center py-3">No changes recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if recent_changes %}
+      <div class="card-footer text-end"><a href="/projects/{{ project.slug }}/changes">Full change log →</a></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="card mb-4">
+      <div class="card-header">New empty document <span class="text-muted small">(for internal requirements)</span></div>
+      <div class="card-body">
+        <form method="post" action="/projects/{{ project.slug }}/documents">
+          <div class="mb-2">
+            <label class="form-label">Label <span class="text-danger">*</span></label>
+            <input class="form-control form-control-sm" name="label" placeholder="e.g. Instrument Reqs" required>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-8"><input class="form-control form-control-sm" name="title" placeholder="Title"></div>
+            <div class="col-4"><input class="form-control form-control-sm" name="hierarchy_level" type="number" min="0" placeholder="Level"></div>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6"><input class="form-control form-control-sm" name="doc_code" placeholder="Doc code"></div>
+            <div class="col-3"><input class="form-control form-control-sm" name="revision" placeholder="Rev"></div>
+            <div class="col-3">
+              <select class="form-select form-select-sm" name="source_kind">
+                <option value="internal" selected>internal</option>
+                <option value="third_party">third party</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-sm btn-success">Create document</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card border-danger">
+      <div class="card-body">
+        <form method="post" action="/projects/{{ project.slug }}/delete"
+              onsubmit="return confirm('Delete project {{ project.code }} with all documents, requirements and history?');">
+          <button class="btn btn-outline-danger btn-sm">Delete project</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

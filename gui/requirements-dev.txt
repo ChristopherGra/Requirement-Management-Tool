@@ -1,0 +1,6 @@
+# Test tooling. Install with:  pip install -r requirements-dev.txt
+-r requirements.txt
+
+pytest>=8.0
+httpx>=0.27          # FastAPI's TestClient talks to the app through httpx
+playwright>=1.44     # browser layer only; run "playwright install chromium" once

@@ -1,0 +1,5 @@
+# App data: SQLite DB, uploaded requirement documents, RM cache. Never commit.
+data/
+.venv/
+venv/
+.pytest_cache/

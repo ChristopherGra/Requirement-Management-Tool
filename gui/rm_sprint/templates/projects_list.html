@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Projects — RM-SPRINT{% endblock %}
+{% block content %}
+<div class="row">
+  <div class="col-lg-8">
+    <h1 class="h3 mb-3">Projects</h1>
+    <div class="card mb-4">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr><th>Code</th><th>Name</th><th class="text-end">Active requirements</th><th>Created</th></tr>
+        </thead>
+        <tbody>
+          {% for p in projects %}
+          <tr>
+            <td><a href="/projects/{{ p.slug }}" class="fw-semibold">{{ p.code }}</a></td>
+            <td>{{ p.name }}</td>
+            <td class="text-end">{{ counts.get(p.id, 0) }}</td>
+            <td>{{ p.created_at.strftime('%Y-%m-%d') }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="text-muted text-center py-4">No projects yet — create the first one.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header">New project</div>
+      <div class="card-body">
+        <form method="post" action="/projects">
+          <div class="mb-2">
+            <label class="form-label">Code <span class="text-danger">*</span></label>
+            <input class="form-control" name="code" placeholder="e.g. PROJ1" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Name</label>
+            <input class="form-control" name="name" placeholder="Project name">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Description</label>
+            <textarea class="form-control" name="description" rows="2"></textarea>
+          </div>
+          <button class="btn btn-primary">Create project</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

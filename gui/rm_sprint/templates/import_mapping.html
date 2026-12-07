@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}Column mapping — {{ project.code }}{% endblock %}
+{% block content %}
+{% include "_project_nav.html" %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb">
+  <li class="breadcrumb-item"><a href="/projects/{{ project.slug }}/import">Import</a></li>
+  <li class="breadcrumb-item active">Review &amp; map</li>
+</ol></nav>
+
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header">
+        {{ original_filename }}
+        <span class="badge text-bg-secondary">{{ inspection.file_kind }}</span>
+        {% if inspection.sheet_name %}<span class="badge text-bg-light">sheet: {{ inspection.sheet_name }}</span>{% endif %}
+      </div>
+      <div class="card-body">
+        {% if remap_document %}
+        <form id="remap-sheet" method="get"
+              action="/projects/{{ project.slug }}/documents/{{ remap_document.id }}/remap"></form>
+        {% endif %}
+        <form method="post" action="/projects/{{ project.slug }}/import/run" enctype="multipart/form-data">
+          <input type="hidden" name="stored_path" value="{{ inspection.stored_path }}">
+          <input type="hidden" name="original_filename" value="{{ original_filename }}">
+          {% for key, value in meta.items() %}
+          <input type="hidden" name="{{ key }}" value="{{ value }}">
+          {% endfor %}
+
+          {% if inspection.sheet_names|length > 1 %}
+          <div class="row g-2 align-items-end mb-3">
+            <div class="col-auto">
+              <label class="form-label">Sheet</label>
+              <select class="form-select" name="sheet_name"
+                      {% if remap_document %}form="remap-sheet"{% endif %}>
+                {% for s in inspection.sheet_names %}
+                <option value="{{ s }}" {% if s == inspection.sheet_name %}selected{% endif %}>{{ s }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-auto">
+              {# A re-map re-analyzes through its own route so the document
+                 context and its saved mapping survive the round trip. #}
+              <button class="btn btn-outline-secondary"
+                      {% if remap_document %}form="remap-sheet"{% else %}formaction="/projects/{{ project.slug }}/import/inspect"{% endif %}>Re-analyze with this sheet</button>
+            </div>
+          </div>
+          {% else %}
+          <input type="hidden" name="sheet_name" value="{{ inspection.sheet_name or '' }}">
+          {% endif %}
+
+          {% if inspection.collisions %}
+          <div class="alert alert-warning py-2">
+            <strong>Two source columns want the same target — only one will survive.</strong>
+            Point one of them somewhere else, or skip it, or the other's values are lost.
+            <ul class="mb-0 mt-1">
+              {% for target, sources in inspection.collisions %}
+              <li><strong>{{ target }}</strong> ←
+                {% for src in sources %}<span class="mono">{{ src }}</span>{% if not loop.last %}, {% endif %}{% endfor %}
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endif %}
+
+          {% if not inspection.columns %}
+          <p class="text-muted">No columns were found to map.</p>
+          {% else %}
+
+          {% if remap_document %}
+          {# Re-map: every source column is re-selectable, prefilled with the
+             recipe that produced the current rows. Unlike a first import there
+             is no "already mapped, leave it alone" case — moving a column that
+             mapped fine is the reason to be here at all. #}
+          {% set current = {} %}
+          {% for src in inspection.columns %}
+            {% set _ = current.update({src: saved_mapping.get(src) or inspection.auto_mapping.get(src) or 'skip'}) %}
+          {% endfor %}
+          {% set id_source = (current.items() | selectattr('1', 'equalto', 'RequirementID') | map(attribute='0') | list | first) or '' %}
+          <input type="hidden" name="orig_id_source" value="{{ id_source }}">
+          <input type="hidden" name="orig_id_template" value="{{ remap_document.id_template }}">
+
+          <h6>Column mapping</h6>
+          <table class="table table-sm w-auto">
+            <tbody>
+              {% for src in inspection.columns %}
+              <tr>
+                <td class="mono pe-3">
+                  {{ src }}
+                  {% if inspection.samples.get(src) %}
+                  <div class="text-muted small">{% for v in inspection.samples[src] %}"{{ v[:60] }}"{% if not loop.last %}, {% endif %}{% endfor %}</div>
+                  {% endif %}
+                </td>
+                <td>
+                  <input type="hidden" name="src_cols" value="{{ src }}">
+                  <select class="form-select form-select-sm" name="target_cols"
+                          {% if current[src] == 'RequirementID' %}data-id-source="1"{% endif %}>
+                    <option value="skip" {% if current[src] == 'skip' %}selected{% endif %}>— skip —</option>
+                    {% for tgt in inspection.targets %}
+                    <option value="{{ tgt }}" {% if current[src] == tgt %}selected{% endif %}>{{ tgt }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+
+          <div class="alert alert-warning py-2 small mb-3">
+            Re-running the import updates <strong>{{ req_count }}</strong> existing requirement(s) in
+            <strong>{{ remap_document.label }}</strong> from the file. Field changes are recorded in the change log,
+            and manual edits the file overwrites are reported afterwards.
+            <br>
+            Changing which column becomes <span class="mono">RequirementID</span> (or the ID template) renames every
+            requirement instead: the current {{ req_count }} are marked deleted and new ones created, and their trace
+            links and Compliance/Applicability annotations do not follow.
+            <div class="form-check mt-2">
+              <input class="form-check-input" type="checkbox" name="id_change_ack" value="1" id="id-change-ack">
+              <label class="form-check-label" for="id-change-ack">
+                I am changing the identifier mapping and accept that {{ req_count }} requirement(s) will be replaced
+              </label>
+            </div>
+          </div>
+          {% else %}
+
+          {% if inspection.auto_mapping %}
+          <h6>Automatically mapped columns</h6>
+          <p>
+            {% for src, tgt in inspection.auto_mapping.items() %}
+            <span class="badge text-bg-light border me-1 mb-1">{{ src }} → <strong>{{ tgt }}</strong></span>
+            {% endfor %}
+          </p>
+          {% endif %}
+
+          {% if inspection.unmapped %}
+          <h6 class="mt-3">Unmapped columns — choose a target or skip</h6>
+          <table class="table table-sm w-auto">
+            <tbody>
+              {% for src in inspection.unmapped %}
+              <tr>
+                <td class="mono pe-3">
+                  {{ src }}
+                  {% if inspection.samples.get(src) %}
+                  <div class="text-muted small">{% for v in inspection.samples[src] %}"{{ v[:60] }}"{% if not loop.last %}, {% endif %}{% endfor %}</div>
+                  {% endif %}
+                </td>
+                <td>
+                  <input type="hidden" name="src_cols" value="{{ src }}">
+                  <select class="form-select form-select-sm" name="target_cols">
+                    <option value="skip" selected>— skip —</option>
+                    {% for tgt in inspection.targets %}
+                    <option value="{{ tgt }}">{{ tgt }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% elif inspection.auto_mapping %}
+          <p class="text-success">All columns mapped automatically.</p>
+          {% endif %}
+          {% endif %}{# remap_document #}
+          {% endif %}{# no columns #}
+
+          <div class="d-flex gap-2 mt-3">
+            <button class="btn btn-primary">{{ 'Re-run import with this mapping' if remap_document else 'Run import' }}</button>
+            <a class="btn btn-outline-secondary"
+               href="{% if remap_document %}/projects/{{ project.slug }}/documents/{{ remap_document.id }}/settings{% else %}/projects/{{ project.slug }}/import{% endif %}">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

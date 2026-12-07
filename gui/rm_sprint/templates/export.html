@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Export — {{ project.code }}{% endblock %}
+{% block content %}
+{% set nav_active = 'export' %}
+{% include "_project_nav.html" %}
+
+<p class="text-muted">
+  Every export writes Applicability/Compliance
+  <strong>{{ "rolled up" if project.output_rollup else "as entered" }}</strong>,
+  vocabulary <strong>{{ presets[vocabulary.preset].label }}</strong>{% if vocabulary.custom.applicability or vocabulary.custom.compliance %} with own replacements{% endif %}
+  — see Output settings. Deleted requirements are not exported (the flowdown trace keeps them, marked).
+</p>
+
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="card mb-4">
+      <div class="card-header">Whole project</div>
+      <div class="card-body d-flex gap-2 flex-wrap">
+        <a class="btn btn-outline-primary btn-sm" href="/projects/{{ project.slug }}/export/csv">All requirements (CSV, DOORS)</a>
+        <a class="btn btn-outline-primary btn-sm" href="/projects/{{ project.slug }}/export/tex"
+           title="UVIE convention: \print macros over pnptable, to be \input into a master document">All requirements (LaTeX snippet)</a>
+        <a class="btn btn-outline-primary btn-sm" href="/projects/{{ project.slug }}/export/tex?standalone=1"
+           title="Same macros wrapped in a compilable document for preview">LaTeX standalone preview</a>
+        <a class="btn btn-outline-primary btn-sm" href="/projects/{{ project.slug }}/export/trace.csv">Flowdown trace (CSV)</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Per document</div>
+      <div class="table-responsive">
+        <table class="table table-hover table-reqs mb-0" style="table-layout: auto">
+          <thead>
+            <tr>
+              <th style="width: 3.5rem">Level</th><th style="width: 7rem">Label</th>
+              <th style="min-width: 16rem">Title</th>
+              <th class="text-end" style="width: 5rem">Active</th><th style="width: 9rem"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for d in documents %}
+            <tr>
+              <td>{{ d.hierarchy_level if d.hierarchy_level is not none else '—' }}</td>
+              <td class="fw-semibold"><a href="/projects/{{ project.slug }}/documents/{{ d.id }}/requirements">{{ d.label }}</a></td>
+              <td style="overflow-wrap: anywhere">{{ d.title }}</td>
+              <td class="text-end">{{ active_counts.get(d.id, 0) }}</td>
+              <td class="text-end text-nowrap">
+                <a class="btn btn-sm btn-outline-secondary" href="/projects/{{ project.slug }}/export/csv?document_id={{ d.id }}">CSV</a>
+                <a class="btn btn-sm btn-outline-secondary" href="/projects/{{ project.slug }}/export/tex?document_id={{ d.id }}">LaTeX</a>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-muted text-center py-4">No documents yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="card">
+      <div class="card-header">Output settings <span class="text-muted small">(all exports)</span></div>
+      <div class="card-body">
+        <form method="post" action="/projects/{{ project.slug }}/output-settings">
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="rollup" value="1" id="output-rollup"
+                   {% if project.output_rollup %}checked{% endif %}>
+            <label class="form-check-label" for="output-rollup">Roll up Applicability/Compliance</label>
+            <div class="form-text">
+              From the live requirements implementing each one — those in the most derived
+              document level (the ↑ value in the tables):
+              all C → C, mixed → PC, no C but NC → NC, only not applicable → -, anything unassessed → TBD.
+              A requirement nothing implements keeps its own values.
+            </div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small mb-1" for="output-preset">Vocabulary</label>
+            <select class="form-select form-select-sm" name="preset" id="output-preset">
+              {% for key, preset in presets.items() %}
+              <option value="{{ key }}" {% if key == vocabulary.preset %}selected{% endif %}>{{ preset.label }}{% if preset.applicability %} ({% for k, v in preset.applicability.items() %}{{ k }}→{{ v }}{{ ", " if not loop.last }}{% endfor %}{% for k, v in preset.compliance.items() %}, {{ k }}→{{ v }}{% endfor %}){% endif %}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col">
+              <label class="form-label small mb-1" for="output-appl">Applicability replacements</label>
+              <textarea class="form-control form-control-sm mono" rows="3" name="applicability" id="output-appl"
+                        placeholder="e.g. N/A = NA">{{ format_replacements(vocabulary.custom.applicability) }}</textarea>
+            </div>
+            <div class="col">
+              <label class="form-label small mb-1" for="output-comp">Compliance replacements</label>
+              <textarea class="form-control form-control-sm mono" rows="3" name="compliance" id="output-comp"
+                        placeholder="e.g. = TBD">{{ format_replacements(vocabulary.custom.compliance) }}</textarea>
+            </div>
+          </div>
+          <div class="form-text mb-2">
+            One <code>value = replacement</code> per line, applied on top of the vocabulary; matched
+            case-insensitively. A line starting with <code>=</code> replaces an empty cell.
+          </div>
+          <button class="btn btn-sm btn-primary">Save output settings</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

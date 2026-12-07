@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}PDF import — {{ project.code }}{% endblock %}
+{% block content %}
+{% include "_project_nav.html" %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb">
+  <li class="breadcrumb-item"><a href="/projects/{{ project.slug }}/import">Import</a></li>
+  <li class="breadcrumb-item active">Trim &amp; extract</li>
+</ol></nav>
+
+<form id="pdf-setup-form" method="post" action="/projects/{{ project.slug }}/import/pdf-confirm"
+      data-preview-url="/projects/{{ project.slug }}/import/pdf-preview">
+  <input type="hidden" name="stored_path" value="{{ stored_path }}">
+  <input type="hidden" name="original_filename" value="{{ original_filename }}">
+  {% for key, value in meta.items() %}
+  <input type="hidden" name="{{ key }}" value="{{ value }}">
+  {% endfor %}
+
+  <div class="card mb-3">
+    <div class="card-header">{{ original_filename }} <span class="badge text-bg-secondary">{{ page_count }} pages</span></div>
+    <div class="card-body">
+
+      <h6>Pages</h6>
+      <p class="text-muted small">Click a page to drop it from the import — a dropped page contributes nothing, header/footer trim included. Front matter (title page, table of contents, change log) is usually dropped this way.</p>
+      <div class="row g-2 align-items-center mb-2">
+        <div class="col-auto"><label class="form-label mb-0">Dropped pages</label></div>
+        <div class="col-auto">
+          <input type="text" class="form-control form-control-sm" id="excluded-pages-input" name="excluded_pages"
+                 placeholder="e.g. 1-25, 139" style="width: 16rem;">
+        </div>
+        <div class="col-auto text-muted small">1-based, comma-separated, ranges allowed</div>
+      </div>
+      <div id="pdf-thumb-strip" class="pdf-thumb-strip" data-page-count="{{ page_count }}"
+           data-page-url="/projects/{{ project.slug }}/import/pdf-page?stored_path={{ stored_path | urlencode }}&amp;page=__PAGE__&amp;dpi=40">
+        {% for i in range(page_count) %}
+        <img class="pdf-thumb" data-page="{{ i }}" loading="lazy"
+             src="/projects/{{ project.slug }}/import/pdf-page?stored_path={{ stored_path | urlencode }}&page={{ i }}&dpi=40"
+             title="page {{ i + 1 }}">
+        {% endfor %}
+      </div>
+
+      <hr>
+
+      <h6>Header / footer trim</h6>
+      <p class="text-muted small">Drag the two lines on the preview page below, or set the trim directly — every included page is cropped by the same amount before anything is read from it.</p>
+      <div class="row g-2 align-items-end mb-2">
+        <div class="col-auto">
+          <label class="form-label mb-0">Preview page</label>
+          <input type="number" class="form-control form-control-sm" id="crop-preview-page" min="1" max="{{ page_count }}" value="1" style="width: 6rem;">
+        </div>
+        <div class="col-auto">
+          <label class="form-label mb-0">Header trim (pt)</label>
+          <input type="number" class="form-control form-control-sm" id="header-pt-input" name="header_pt" min="0" step="1" value="0" style="width: 7rem;">
+        </div>
+        <div class="col-auto">
+          <label class="form-label mb-0">Footer trim (pt)</label>
+          <input type="number" class="form-control form-control-sm" id="footer-pt-input" name="footer_pt" min="0" step="1" value="0" style="width: 7rem;">
+        </div>
+      </div>
+      <div class="pdf-crop-stage" id="pdf-crop-stage" data-page-height-pt="{{ page_height_pt }}">
+        <img id="pdf-crop-image"
+             src="/projects/{{ project.slug }}/import/pdf-page?stored_path={{ stored_path | urlencode }}&page=0&dpi=120"
+             data-page-url="/projects/{{ project.slug }}/import/pdf-page?stored_path={{ stored_path | urlencode }}&page=__PAGE__&dpi=120">
+        <div class="crop-shade crop-shade-top"></div>
+        <div class="crop-shade crop-shade-bottom"></div>
+        <div class="crop-line crop-line-header" data-line="header"></div>
+        <div class="crop-line crop-line-footer" data-line="footer"></div>
+      </div>
+
+      <hr>
+
+      <h6>Readout scheme</h6>
+      <div class="row g-2 mb-2">
+        <div class="col-auto">
+          <select class="form-select form-select-sm" name="scheme" id="scheme-select">
+            <option value="table" selected>Table (recommended — a bordered/lined table on the page)</option>
+            <option value="keyword_line">Keyword-line (each field on its own labeled line)</option>
+          </select>
+        </div>
+        <div class="col-auto" id="table-index-group">
+          <label class="form-label mb-0 me-1">Table index on page</label>
+          <input type="number" class="form-control form-control-sm d-inline-block" name="table_index" min="0" value="0" style="width: 5rem;">
+        </div>
+      </div>
+
+      <div id="keyword-line-settings" class="d-none border rounded p-3 mb-2">
+        <div class="row g-2 mb-2">
+          <div class="col-auto">
+            <label class="form-label mb-0">Block starts at label</label>
+            <input type="text" class="form-control form-control-sm" name="start_label" value="ID">
+          </div>
+          <div class="col-auto">
+            <label class="form-label mb-0">Block ends at label</label>
+            <input type="text" class="form-control form-control-sm" name="end_label" value="Compliance Comment">
+          </div>
+          <div class="col-auto">
+            <label class="form-label mb-0">Label / value delimiter</label>
+            <input type="text" class="form-control form-control-sm" name="delimiter" value=":" style="width: 4rem;">
+          </div>
+        </div>
+        <label class="form-label mb-0">Field labels → target column (JSON)</label>
+        <textarea class="form-control form-control-sm mono" name="fields_json" rows="4">{{ default_fields_json }}</textarea>
+        <div class="form-text">
+          Each line of the page is matched against these labels in order; a line that doesn't start a new label continues the previous field.
+          Write a target as <span class="mono">"A&gt;B"</span> when the label's own value should stay short (Type) but its
+          unlabeled follow-on text is really a different field (Definition) — otherwise the follow-on text is appended
+          back onto the label's own value.
+        </div>
+
+        <details class="mt-3">
+          <summary class="text-muted small">Advanced — no per-field labels at all (e.g. "ABC-SPW-0001 / Created / T" on one line)</summary>
+          <div class="mt-2">
+            <label class="form-label mb-0">Block-start regex, with named groups</label>
+            <input type="text" class="form-control form-control-sm mono" name="start_pattern"
+                   placeholder="e.g. (?P&lt;RequirementID&gt;ABC-SPW-\d+)\s*/\s*(?P&lt;Status&gt;[^/]+?)\s*/\s*(?P&lt;Verification&gt;.+)">
+            <div class="form-text">
+              A line matching this regex starts a block; its named groups are read straight into columns of the same
+              name — Block starts at label / delimiter above are ignored when this is set. Leave blank for the normal
+              per-line-label behaviour.
+            </div>
+            <div class="row g-2 mt-1">
+              <div class="col-auto">
+                <label class="form-label mb-0">Unlabeled body text → column</label>
+                <input type="text" class="form-control form-control-sm" name="body_field" placeholder="e.g. Definition">
+              </div>
+              <div class="col">
+                <label class="form-label mb-0">Never-content line regex (optional)</label>
+                <input type="text" class="form-control form-control-sm mono" name="stop_pattern" placeholder="e.g. ^\d+(\.\d+)*$">
+                <div class="form-text">Without an end label, a block runs until the next match above — a line here (e.g. a bare section number like "4.4") ends it early instead of being swept in as body text.</div>
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <hr>
+
+      <h6>Preview <span class="text-muted small">— what the current settings would extract, first few included pages only</span></h6>
+      <div id="pdf-preview-container">
+        <p class="text-muted">Loading preview…</p>
+      </div>
+
+      <div class="d-flex gap-2 mt-3">
+        <button type="submit" class="btn btn-primary">Continue to column mapping →</button>
+        <a class="btn btn-outline-secondary" href="/projects/{{ project.slug }}/import">Cancel</a>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script src="{{ static_url('pdf-import.js') }}"></script>
+{% endblock %}

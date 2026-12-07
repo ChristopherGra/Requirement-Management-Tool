@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Superseded — {{ project.code }}{% endblock %}
+
+{% macro diff(runs) -%}
+{%- for tag, text in runs -%}
+{%- if tag == 'del' %}<del class="diff-del">{{ text }}</del>{% elif tag == 'ins' %}<ins class="diff-ins">{{ text }}</ins>{% else %}{{ text }}{% endif -%}
+{%- endfor -%}
+{%- endmacro %}
+
+{% block content %}
+{% set nav_active = 'superseded' %}
+{% include "_project_nav.html" %}
+
+<p class="text-muted">
+  A superseded document is disabled: its requirements are withdrawn and stay only as the record of
+  what the old identifiers said. Here each one stands beside the requirement that replaced it, both texts
+  side by side — removed words <del class="diff-del">struck</del>, added words <ins class="diff-ins">marked</ins> —
+  with the requirements that traced to it and what they trace to now.
+</p>
+
+{% if not superseded %}
+<div class="card"><div class="card-body text-muted text-center py-4">
+  No document of this project is superseded. Name its successor under a document's Settings.
+</div></div>
+{% else %}
+<ul class="nav nav-pills mb-3 gap-1">
+  {% for d in superseded %}
+  <li class="nav-item">
+    <a class="nav-link py-1 {{ 'active' if view and view.document.id == d.id else '' }}"
+       href="/projects/{{ project.slug }}/superseded?doc={{ d.id }}{{ '&show=all' if show_all else '' }}">
+      {{ d.label }} → {{ d.superseded_by.label }}</a>
+  </li>
+  {% endfor %}
+</ul>
+
+<div class="card mb-4" data-view="superseded">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <span>
+      {{ view.document.label }}{% if view.document.revision %} <span class="badge text-bg-secondary">{{ view.document.revision }}</span>{% endif %}
+      replaced by {{ view.successor.label }}{% if view.successor.revision %} <span class="badge text-bg-secondary">{{ view.successor.revision }}</span>{% endif %}
+    </span>
+    <span class="small text-muted">
+      {{ view.with_trace }} of {{ view.total }} requirement(s) were traced to ·
+      {% if show_all %}
+      <a href="/projects/{{ project.slug }}/superseded?doc={{ view.document.id }}">show only those</a>
+      {% else %}
+      <a href="/projects/{{ project.slug }}/superseded?doc={{ view.document.id }}&show=all">show all {{ view.total }}</a>
+      {% endif %}
+    </span>
+  </div>
+  {% if view.rows %}
+  <div class="table-responsive">
+    <table class="table table-reqs mb-0">
+      <colgroup><col style="width: 30%"><col style="width: 42%"><col style="width: 28%"></colgroup>
+      <thead>
+        <tr><th>Old requirement</th><th>Replaced by — its text against the old one</th><th>Old trace — and its parents now</th></tr>
+      </thead>
+      <tbody>
+        {% for row in view.rows %}
+        <tr>
+          <td class="wrap-cell">
+            <a class="mono" href="/projects/{{ project.slug }}/requirements/{{ row.old.id }}"><s>{{ row.old.req_key }}</s></a>
+            {% if row.old.title %}<div class="fw-semibold small">{{ row.old.title }}</div>{% endif %}
+            <div class="small">{{ row.old.definition }}</div>
+          </td>
+          <td class="wrap-cell small">
+            {% for r in row.replacements %}
+            <div{% if not loop.first %} class="mt-2 pt-2 border-top"{% endif %}>
+              <a class="mono" href="/projects/{{ project.slug }}/requirements/{{ r.requirement.id }}">{% if r.requirement.status == 'deleted' %}<s>{{ r.requirement.req_key }}</s>{% else %}{{ r.requirement.req_key }}{% endif %}</a>
+              {% if r.basis == 'named' %}<span class="badge text-bg-primary" title="its own history gives the old identifier">named</span>
+              {% elif r.basis == 're-bound' %}<span class="badge text-bg-primary" title="a re-bind record moved a requirement from the old one to it">re-bound</span>
+              <span class="text-muted">by {{ r.by|map(attribute='req_key')|join(', ') }}</span>
+              {% elif r.score >= 0.9 %}<span class="badge text-bg-primary" title="nothing records the link; the texts are nearly the same">same text {{ '%.2f'|format(r.score) }}</span>
+              {% else %}<span class="badge text-bg-light border" title="nothing records the link; read both before relying on it">similar text {{ '%.2f'|format(r.score) }}</span>{% endif %}
+              {% if r.requirement.status == 'deleted' %}<span class="badge text-bg-secondary">deleted too</span>{% endif %}
+              <div class="mt-1">{{ diff(r.diff) }}</div>
+            </div>
+            {% else %}
+            <span class="text-muted">nothing in {{ view.successor.label }} names it, nothing was re-bound from it{% if row.trace %}, and no text there reads like it{% endif %}</span>
+            {% endfor %}
+          </td>
+          <td class="wrap-cell small">
+            {% for c in row.trace %}
+            <div{% if not loop.first %} class="mt-1 pt-1 border-top"{% endif %}>
+              <a class="mono" href="/projects/{{ project.slug }}/requirements/{{ c.requirement.id }}">{{ c.requirement.req_key }}</a>
+              <span class="text-muted">{{ c.requirement.document.label }}</span>
+              {% if c.still_names %}<span class="badge text-bg-secondary" title="its ParentID still holds the old identifier">still names it</span>{% endif %}
+              <div>
+                now →
+                {% for p in c.now %}<span class="mono{{ ' fw-semibold' if p.id in row.replacements|map(attribute='requirement.id')|list }}">{{ p.req_key }}</span>{% if not loop.last %}, {% endif %}
+                {% else %}<span class="text-muted">no live parent</span>{% endfor %}
+              </div>
+            </div>
+            {% else %}
+            <span class="text-muted">nothing traced to it</span>
+            {% endfor %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card-body text-muted py-2">Nothing traced to any requirement of this document.</div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

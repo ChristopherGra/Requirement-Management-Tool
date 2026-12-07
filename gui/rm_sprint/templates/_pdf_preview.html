@@ -1,0 +1,17 @@
+{% if error %}
+<div class="alert alert-danger py-2 mb-0">{{ error }}</div>
+{% elif not columns %}
+<p class="text-muted mb-0">Nothing extracted yet — check the page range, trim and scheme above.</p>
+{% else %}
+<p class="text-muted small mb-1">{{ row_count }} row(s) in the previewed pages{% if row_count > rows|length %}, showing the first {{ rows|length }}{% endif %}.</p>
+<div class="table-responsive">
+  <table class="table table-sm table-bordered">
+    <thead><tr>{% for col in columns %}<th class="mono">{{ col }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>{% for col in columns %}<td>{{ (row.get(col, '') or '')[:200] }}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}

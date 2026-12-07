@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}{{ document.label }} — {{ project.code }}{% endblock %}
+{% block content %}
+{% set nav_active = 'overview' %}
+{% include "_project_nav.html" %}
+
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-1">
+  <div>
+    <h2 class="h4 mb-0">
+      {{ document.label }}
+      {% if document.revision %}<span class="badge text-bg-secondary">rev {{ document.revision }}</span>{% endif %}
+      <span class="badge {{ 'text-bg-info' if document.source_kind == 'third_party' else 'text-bg-success' }}">{{ document.source_kind.replace('_', ' ') }}</span>
+      {% if document.hierarchy_level is not none %}<span class="badge text-bg-light">level {{ document.hierarchy_level }}</span>{% endif %}
+    </h2>
+    {% if document.title %}<span class="text-muted">{{ document.title }}</span>{% endif %}
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-sm btn-success" href="/projects/{{ project.slug }}/requirements/new?document_id={{ document.id }}">+ New requirement</a>
+    <a class="btn btn-sm btn-outline-secondary" href="/projects/{{ project.slug }}/export/csv?document_id={{ document.id }}">Export CSV</a>
+    <a class="btn btn-sm btn-outline-secondary" href="/projects/{{ project.slug }}/export/tex?document_id={{ document.id }}"
+       title="UVIE convention: \print macros over pnptable, to be \input into a master document">Export LaTeX</a>
+    <a class="btn btn-sm btn-outline-secondary" href="/projects/{{ project.slug }}/documents/{{ document.id }}/settings">Settings</a>
+  </div>
+</div>
+
+<div class="d-flex gap-2 flex-wrap my-3 align-items-start">
+  <form class="d-flex gap-2 flex-wrap" method="get"
+        action="/projects/{{ project.slug }}/documents/{{ document.id }}/requirements">
+    <select class="form-select form-select-sm w-auto" name="status">
+      <option value="active" {% if filter_status == 'active' %}selected{% endif %}>active</option>
+      <option value="deleted" {% if filter_status == 'deleted' %}selected{% endif %}>deleted</option>
+      <option value="all" {% if filter_status == 'all' %}selected{% endif %}>all</option>
+    </select>
+    <input class="form-control form-control-sm w-auto" type="search" name="q" value="{{ filter_q }}"
+           placeholder="Search ID / title / definition">
+    <input type="hidden" name="sort" value="{{ sort }}">
+    <input type="hidden" name="dir" value="{{ sort_dir }}">
+    <div class="form-check form-check-inline align-self-center mb-0">
+      <input class="form-check-input" type="checkbox" id="group-appl" name="group" value="applicability"
+             {% if grouped %}checked{% endif %} onchange="this.form.submit()">
+      <label class="form-check-label small" for="group-appl">Group by applicability</label>
+    </div>
+    <button class="btn btn-sm btn-outline-primary">Filter</button>
+  </form>
+
+  {# Visible columns and their widths are a per-project client-side preference,
+     so this menu never reloads the page — see table-interactions.js. #}
+  <div class="dropdown">
+    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+            data-bs-toggle="dropdown" data-bs-auto-close="outside">Columns</button>
+    <div class="dropdown-menu p-3 column-chooser" style="min-width: 16rem">
+      {% for c in columns %}{% if c.kind != 'actions' %}
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" id="colcheck-{{ c.key }}" data-col="{{ c.key }}"
+               {% if c.default %}data-default-on="1"{% endif %}>
+        <label class="form-check-label" for="colcheck-{{ c.key }}">{{ c.label }}</label>
+      </div>
+      {% endif %}{% endfor %}
+      <hr class="my-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary w-100" data-cols-default>Default columns</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary w-100 mt-1" data-cols-all>Show all columns</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary w-100 mt-1" data-widths-reset>Reset column widths</button>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header d-flex justify-content-between flex-wrap gap-2">
+    <span>{{ requirements|length }} requirement(s)</span>
+    <span class="text-muted small">gray = traced values (↑ aggregated from derived requirements, ↓ inherited from abstract ones) · drag a column edge to resize, double-click it to fit · click a Parent/Child ID to expand it</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover table-reqs mb-0"
+           data-storage-key="proj-{{ project.slug }}"
+           data-row-url="/projects/{{ project.slug }}/requirements/__ID__/row">
+      <thead>
+        <tr>
+          {% for c in columns %}
+          {% set is_sorted = c.sort and c.sort == sort %}
+          <th class="c-{{ c.key }}{{ ' sorted' if is_sorted }}" style="width: {{ c.width }}" data-col="{{ c.key }}">
+            {%- if c.sort -%}
+            <a class="th-sort" href="?q={{ filter_q }}&status={{ filter_status }}&group={{ 'applicability' if grouped }}&sort={{ c.sort }}&dir={{ 'desc' if is_sorted and sort_dir == 'asc' else 'asc' }}">
+              {{ c.label }}{% if is_sorted %} <span class="sort-arrow">{{ '▲' if sort_dir == 'asc' else '▼' }}</span>{% endif %}
+            </a>
+            {%- else -%}
+            {{ c.label }}
+            {%- endif -%}
+          </th>
+          {% endfor %}
+          {# Soaks up the space left when the columns don't fill the container,
+             so the real columns always keep exactly their set width. #}
+          <th class="c-spacer"></th>
+        </tr>
+      </thead>
+      {% if grouped %}
+        {% for label, group_reqs in req_groups %}
+        <tbody class="req-group-header">
+          <tr><td colspan="{{ columns|length + 1 }}" class="fw-semibold">
+            {{ label }} <span class="text-muted fw-normal small">{{ group_reqs|length }} requirement(s)</span>
+          </td></tr>
+        </tbody>
+        {% for r in group_reqs %}
+        {% set t = traced.get(r.id) %}
+        {% set rlinks = links.get(r.id, {'parents': [], 'children': [], 'external_parents': [], 'origin': false}) %}
+        <tbody class="req-group">
+          {% include "_requirement_row.html" %}
+        </tbody>
+        {% else %}
+        <tbody>
+          <tr><td colspan="{{ columns|length + 1 }}" class="text-muted text-center py-3">None.</td></tr>
+        </tbody>
+        {% endfor %}
+        {% endfor %}
+      {% else %}
+        {% for r in requirements %}
+        {% set t = traced.get(r.id) %}
+        {% set rlinks = links.get(r.id, {'parents': [], 'children': [], 'external_parents': [], 'origin': false}) %}
+        <tbody class="req-group">
+          {% include "_requirement_row.html" %}
+        </tbody>
+        {% else %}
+        <tbody>
+          <tr><td colspan="{{ columns|length + 1 }}" class="text-muted text-center py-4">
+            No requirements match this filter.
+          </td></tr>
+        </tbody>
+        {% endfor %}
+      {% endif %}
+    </table>
+  </div>
+</div>
+{% endblock %}

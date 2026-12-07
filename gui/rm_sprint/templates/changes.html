@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Change log — {{ project.code }}{% endblock %}
+{% block content %}
+{% set nav_active = 'changes' %}
+{% include "_project_nav.html" %}
+
+<form class="d-flex gap-2 mb-3" method="get" action="/projects/{{ project.slug }}/changes">
+  <input class="form-control form-control-sm w-auto" type="search" name="q" value="{{ filter_q }}"
+         placeholder="Filter by requirement ID">
+  <button class="btn btn-sm btn-outline-primary">Filter</button>
+</form>
+
+<div class="card">
+  <div class="card-header">{{ changes|length }} change(s) — newest first (max 500 shown)</div>
+  <div class="table-responsive">
+    <table class="table table-hover table-reqs mb-0">
+      <thead>
+        <tr><th>When</th><th>Requirement</th><th>Field</th><th>Old</th><th>New</th><th>Source</th><th>Note</th></tr>
+      </thead>
+      <tbody>
+        {% for c in changes %}
+        <tr>
+          <td class="text-nowrap text-muted">{{ c.changed_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+          <td class="mono">{{ c.req_key }}</td>
+          <td>{{ c.field }}</td>
+          <td class="cell-truncate text-danger">{{ c.old_value }}</td>
+          <td class="cell-truncate text-success">{{ c.new_value }}</td>
+          <td><span class="badge text-bg-light">{{ c.source }}</span></td>
+          <td class="cell-truncate">{{ c.note }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-muted text-center py-4">No changes recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

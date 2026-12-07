@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Import — {{ project.code }}{% endblock %}
+{% block content %}
+{% include "_project_nav.html" %}
+
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header">Import requirements file <span class="text-muted small">(xlsx / xls / xlsm / csv / csv_SEMICOLON / pdf)</span></div>
+      <div class="card-body">
+        <form method="post" action="/projects/{{ project.slug }}/import/inspect" enctype="multipart/form-data">
+          <div class="mb-3">
+            <label class="form-label">File <span class="text-danger">*</span></label>
+            <input class="form-control" type="file" name="file" accept=".xlsx,.xls,.xlsm,.csv,.csv_SEMICOLON,.pdf" required>
+            <div class="form-text">
+              CSV is expected semicolon-separated (DOORS convention), same as the RM CLI —
+              including DOORS exports named <span class="mono">*.csv_SEMICOLON</span>.
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Target document</label>
+            <select class="form-select" name="doc_mode">
+              <option value="new" selected>— create new document —</option>
+              {% for d in documents %}
+              <option value="{{ d.id }}">update existing: {{ d.label }}{% if d.revision %} (rev {{ d.revision }}){% endif %}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">
+              Updating an existing document diffs against its current requirements:
+              changed fields are versioned in the change log, vanished requirements are marked deleted.
+            </div>
+          </div>
+
+          <fieldset class="border rounded p-3 mb-3">
+            <legend class="fs-6 text-muted">New document properties <span class="small">(ignored when updating)</span></legend>
+            <div class="mb-2">
+              <input class="form-control" name="label" placeholder="Label (defaults to file name)">
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-8"><input class="form-control" name="title" placeholder="Title"></div>
+              <div class="col-4"><input class="form-control" name="hierarchy_level" type="number" min="0" placeholder="Hierarchy level"></div>
+            </div>
+            <div class="row g-2">
+              <div class="col-5"><input class="form-control" name="doc_code" placeholder="Document code"></div>
+              <div class="col-3"><input class="form-control" name="revision" placeholder="Revision"></div>
+              <div class="col-4">
+                <select class="form-select" name="source_kind">
+                  <option value="third_party" selected>third party</option>
+                  <option value="internal">internal</option>
+                </select>
+              </div>
+            </div>
+          </fieldset>
+
+          <details class="mb-3">
+            <summary class="text-muted">Advanced</summary>
+            <div class="mt-2">
+              <label class="form-label">RequirementID template</label>
+              <input class="form-control" name="id_template" placeholder="e.g. R-{Cat}-{N}/{Type}">
+              <div class="form-text">Synthesize the RequirementID from raw columns (RM id_template feature) (R-{Cat}-{N}/{Type}).</div>
+            </div>
+          </details>
+
+          <button class="btn btn-primary">Analyze file →</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

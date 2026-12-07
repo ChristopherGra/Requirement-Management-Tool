@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}{{ req.req_key if req else 'New requirement' }} — {{ project.code }}{% endblock %}
+{% block content %}
+{% set nav_active = 'overview' %}
+{% include "_project_nav.html" %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb">
+  {% if req %}
+  <li class="breadcrumb-item"><a href="/projects/{{ project.slug }}/documents/{{ req.document_id }}/requirements">{{ req.document.label }}</a></li>
+  {% endif %}
+  <li class="breadcrumb-item active">{{ req.req_key if req else 'New requirement' }}</li>
+</ol></nav>
+
+<div class="row">
+  <div class="col-lg-8">
+    <div class="card mb-4">
+      <div class="card-header">
+        {% if req %}
+          <span class="mono fw-bold">{{ req.req_key }}</span>
+          <span class="badge {{ 'text-bg-success' if req.status == 'active' else 'text-bg-danger' }}">{{ req.status }}</span>
+          <span class="badge text-bg-secondary">v{{ req.version }}</span>
+          <span class="text-muted small">in {{ req.document.label }}</span>
+        {% else %}
+          New requirement
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <form method="post"
+              action="{% if req %}/projects/{{ project.slug }}/requirements/{{ req.id }}{% else %}/projects/{{ project.slug }}/requirements/new{% endif %}">
+
+          {% if not req %}
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label">Requirement ID <span class="text-danger">*</span></label>
+              <input class="form-control mono" name="req_key" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label">Document <span class="text-danger">*</span></label>
+              <select class="form-select" name="document_id" required>
+                <option value="">— select —</option>
+                {% for d in documents %}
+                <option value="{{ d.id }}" {% if selected_document_id == d.id %}selected{% endif %}>{{ d.label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          {% endif %}
+
+          <div class="row g-3">
+            {% for f in fields %}
+            <div class="{{ 'col-12' if f.textarea else 'col-md-6' }}">
+              <label class="form-label">{{ f.column }}</label>
+              {% if f.textarea %}
+              <textarea class="form-control" name="{{ f.attr }}">{{ f.value }}</textarea>
+              {% else %}
+              <input class="form-control" name="{{ f.attr }}" value="{{ f.value }}">
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+
+          {% if req %}
+          <div class="row g-2 mt-3">
+            <div class="col-md-3">
+              <label class="form-label">Status</label>
+              <select class="form-select" name="status">
+                <option value="active" {% if req.status == 'active' %}selected{% endif %}>active</option>
+                <option value="deleted" {% if req.status == 'deleted' %}selected{% endif %}>deleted</option>
+              </select>
+            </div>
+            <div class="col-md-9">
+              <label class="form-label">Change note <span class="text-muted small">(stored with this edit in the change log)</span></label>
+              <input class="form-control" name="change_note" placeholder="Why is this being changed?">
+            </div>
+          </div>
+          {% endif %}
+
+          <div class="d-flex gap-2 mt-4">
+            <button class="btn btn-primary">{{ 'Save changes' if req else 'Create requirement' }}</button>
+            <a class="btn btn-outline-secondary"
+               href="{% if req %}/projects/{{ project.slug }}/documents/{{ req.document_id }}/requirements{% else %}/projects/{{ project.slug }}{% endif %}">Back</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  {% if req %}
+  <div class="col-lg-4">
+    {% if changes %}
+    <div class="card">
+      <div class="card-header">History</div>
+      <div class="list-group list-group-flush" style="max-height: 40rem; overflow-y: auto;">
+        {% for c in changes %}
+        <div class="list-group-item small">
+          <div class="d-flex justify-content-between">
+            <strong>{{ c.field }}</strong>
+            <span class="text-muted">{{ c.changed_at.strftime('%Y-%m-%d %H:%M') }} · {{ c.source }}</span>
+          </div>
+          <div><span class="text-danger">{{ c.old_value[:120] or '∅' }}</span></div>
+          <div><span class="text-success">{{ c.new_value[:120] or '∅' }}</span></div>
+          {% if c.note %}<div class="text-muted fst-italic">{{ c.note }}</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

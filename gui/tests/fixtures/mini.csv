@@ -1,0 +1,7 @@
+RequirementID;ParentID;Title;Definition;Notes;SubSysApplicability;Applicability;Compliance
+M-001;Created;First;The system shall do the first thing.;a note;OBC;N;C
+M-002;M-001;Second;The system shall do the second thing.;;"GNC
+ASW";Y;PC
+M-003;M-001;Third;The system shall do the third thing.;;PDU;N;
+M-004;M-999;Fourth;The system shall do the fourth thing.;;DPU;Y;"C
+C"

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Glossary — {{ project.code }}{% endblock %}
+{% block content %}
+{% set nav_active = 'glossary' %}
+{% include "_project_nav.html" %}
+
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="card">
+      <div class="card-header">Acronyms ({{ glossary|length }})</div>
+      {% if glossary %}
+      <table class="table table-hover table-reqs mb-0">
+        <thead>
+          <tr>
+            <th>Acronym</th>
+            <th>Definition</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for entry in glossary %}
+          <tr>
+            <td class="mono fw-semibold">{{ entry.acronym }}</td>
+            <td>{{ entry.definition }}</td>
+            <td class="text-end">
+              <form method="post" action="/projects/{{ project.slug }}/glossary/delete/{{ entry.id }}"
+                    class="d-inline"
+                    onsubmit="return confirm('Delete {{ entry.acronym }}?');">
+                <button class="btn btn-sm btn-outline-danger">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="card-body text-muted text-center py-4">
+        No acronyms yet — import a glossary file below.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="card">
+      <div class="card-header">Import glossary</div>
+      <div class="card-body">
+        <form method="post" action="/projects/{{ project.slug }}/glossary/import" enctype="multipart/form-data">
+          <div class="mb-3">
+            <label class="form-label">File <span class="text-danger">*</span></label>
+            <input type="file" class="form-control form-control-sm" name="file"
+                   accept=".csv,.xlsx,.xls,.tex,.latex"
+                   required
+                   title="CSV, Excel, or LaTeX file">
+            <div class="small text-muted mt-1">
+              CSV: columns 'acronym' and 'definition' (or first two columns)<br>
+              Excel: first two columns<br>
+              LaTeX: \newacronym, \newglossaryentry, or ACRONYM = definition
+            </div>
+          </div>
+          <div class="mb-3 form-check">
+            <input type="checkbox" class="form-check-input" id="replace" name="replace" value="on" checked>
+            <label class="form-check-label" for="replace">Replace existing acronyms</label>
+          </div>
+          <button class="btn btn-sm btn-success">Import</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card mt-3">
+      <div class="card-header">About acronyms</div>
+      <div class="card-body small">
+        <p class="mb-2">Acronyms are detected in requirements as <strong>all-caps words</strong> (e.g., API, CPU, MV).</p>
+        <p>Hover over any acronym in the requirements to see its definition.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

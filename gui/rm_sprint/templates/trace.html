@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Flowdown trace — {{ project.code }}{% endblock %}
+
+{# Ancestor cells hold whole families of requirements. Rendering them inline
+   stretched the row to the width of its longest list; instead each cell shows
+   its first key plus how many it hides, and opens to one key per line. #}
+{% macro key(k) -%}
+  {%- if k in trace.deleted_keys -%}<s class="text-danger" title="deleted">{{ k }}</s>{%- else -%}{{ k }}{%- endif -%}
+{%- endmacro %}
+{% macro key_list(keys, cls="") %}
+  {%- if keys|length == 1 -%}
+    <span class="mono {{ cls }}">{{ key(keys[0]) }}</span>
+  {%- elif keys -%}
+    <div class="key-list">
+      <button type="button" class="btn btn-link p-0 key-list-toggle mono {{ cls }}"
+              title="{{ keys|length }} requirement(s) — click to expand">
+        <span class="key-list-summary">{{ key(keys[0]) }} … +{{ keys|length - 1 }}</span>
+        <span class="key-list-collapse">▴ {{ keys|length }}</span>
+      </button>
+      <div class="key-list-all mono {{ cls }}">
+        {%- for k in keys %}<div>{{ key(k) }}</div>{% endfor -%}
+      </div>
+    </div>
+  {%- endif -%}
+{% endmacro %}
+
+{% block content %}
+{% set nav_active = 'trace' %}
+{% include "_project_nav.html" %}
+
+<div class="d-flex justify-content-between mb-3">
+  <p class="text-muted mb-0">
+    One row per leaf requirement (requirements no other requirement derives from).
+    Ancestors are grouped by document hierarchy level; unresolved parent IDs appear as <em>External</em>.
+    Deleted requirements stay in the trace, <s class="text-danger">struck through</s>.
+  </p>
+  <a class="btn btn-sm btn-outline-secondary text-nowrap" href="/projects/{{ project.slug }}/export/trace.csv">Export CSV</a>
+</div>
+
+<div class="card">
+  <div class="card-header d-flex justify-content-between">
+    <span>{{ trace.rows|length }} leaf requirement(s)</span>
+    <span class="text-muted small">gray = traced values (↓ inherited from the ancestors above) · click a key list or a definition to expand it · drag a column edge to resize</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover table-reqs table-trace mb-0" data-storage-key="trace-{{ project.slug }}">
+      <colgroup>
+        <col style="width: 10rem">
+        {% for d in trace.documents %}<col style="width: 10rem">{% endfor %}
+        <col style="width: 9rem">
+        <col style="width: 14rem">
+        <col style="width: 24rem">
+        <col style="width: 8rem">
+        <col style="width: 7rem">
+        <col style="width: 12rem">
+      </colgroup>
+      <thead>
+        <tr>
+          <th>External</th>
+          {% for d in trace.documents %}
+          <th>L{{ loop.index0 }} · {{ d.label }}</th>
+          {% endfor %}
+          <th>Leaf</th><th>Title</th><th>Definition</th>
+          <th>Applicability</th><th>Compliance</th><th>Compliance Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in trace.rows %}
+        {% set t = traced.get(row.leaf.id) %}
+        <tr{% if row.leaf.status == 'deleted' %} class="table-danger"{% endif %}>
+          <td>{{ key_list(row.external, "text-warning-emphasis") }}</td>
+          {% for d in trace.documents %}
+          <td>
+            {% if d.id == row.leaf.document_id %}
+              <strong class="mono">{{ key(row.leaf.req_key) }}</strong>
+            {% else %}
+              {{ key_list(row.ancestors_by_doc.get(d.id, [])) }}
+            {% endif %}
+          </td>
+          {% endfor %}
+          <td class="mono text-nowrap">
+            <a href="/projects/{{ project.slug }}/requirements/{{ row.leaf.id }}">{{ key(row.leaf.req_key) }}</a>
+          </td>
+          <td><div class="cell-clamp">{{ row.leaf.title }}</div></td>
+          <td><div class="cell-clamp">{{ row.leaf.definition }}</div></td>
+          <td>
+            {{ row.leaf.applicability }}
+            {% if t and t.down_applicability %}<div class="text-secondary small">↓ {{ t.down_applicability }}</div>{% endif %}
+          </td>
+          <td>
+            {{ row.leaf.compliance }}
+            {% if t and t.down_compliance %}<div class="text-secondary small">↓ {{ t.down_compliance }}</div>{% endif %}
+          </td>
+          <td><div class="cell-clamp">{{ row.leaf.compliance_notes }}</div></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="{{ 7 + trace.documents|length }}" class="text-muted text-center py-4">
+          No requirements to trace yet.
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

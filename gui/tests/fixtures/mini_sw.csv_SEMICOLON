@@ -1,0 +1,4 @@
+Cat;N;Type;Ver;ShortText;Text;Comment;CloseOut;Test;CodeTrace;TopLevelReq;ReferenceId
+GEN;1.0;P/;R;First;{The software shall route TMs; see \textbf{RD-01}};;Verified;ASW-3 at step 5;;R-TOP-1;Created
+GEN;2.0;;T;Second;Deleted, moved to R-GEN-3;;;;;;R-GEN-1.0/P/R
+GEN;3.0;P/;A;Third;{Count the "squash count", then stop};Part of R-GEN-1;;;CrIaEvt;;R-GEN-2.0/T

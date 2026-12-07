@@ -1,0 +1,409 @@
+{% extends "base.html" %}
+{% block title %}Resolve — {{ project.code }}{% endblock %}
+
+{# Both tables render every badge and every button of the state machine; which
+   ones show follows from the row's data-state (see style.css). That is what
+   lets a decision be applied in place after a background save — and it keeps
+   working without JavaScript, where the row comes back rendered by the
+   post/redirect/get instead. #}
+{% macro row(r) %}
+<tr class="state-row" data-state="{{ r.resolution or 'open' }}" data-req-id="{{ r.id }}">
+  <td class="mono text-nowrap">
+    <a href="/projects/{{ project.slug }}/requirements/{{ r.id }}">{{ r.req_key }}</a>
+  </td>
+  <td class="wrap-cell">{{ r.title }}</td>
+  <td class="wrap-cell">{{ r.definition }}</td>
+  <td>
+    <span class="badge text-bg-warning" data-badge="open">to review</span>
+    <span class="badge text-bg-primary" data-badge="implement">needs implementation</span>
+    <span class="badge text-bg-success" data-badge="not_applicable">not applicable</span>
+  </td>
+  <td style="min-width: 12rem;">
+    <input class="form-control form-control-sm" name="note" form="res-{{ r.id }}"
+           value="{{ r.resolution_note }}" placeholder="justification (optional)">
+  </td>
+  <td class="text-end text-nowrap">
+    <form id="res-{{ r.id }}" method="post" class="d-inline" data-async
+          action="/projects/{{ project.slug }}/requirements/{{ r.id }}/resolution"></form>
+    <button class="btn btn-sm btn-outline-primary" form="res-{{ r.id }}"
+            data-act="implement" name="resolution" value="implement">Needs implementation</button>
+    <button class="btn btn-sm btn-outline-success" form="res-{{ r.id }}"
+            data-act="not_applicable" name="resolution" value="not_applicable">Not applicable</button>
+    <button class="btn btn-sm btn-outline-secondary" form="res-{{ r.id }}"
+            data-act="open" name="resolution" value="" title="Back to review">Clear</button>
+  </td>
+</tr>
+{% endmacro %}
+
+{% macro parent_row(ref, hidden=False) %}
+<tr class="state-row{{ ' d-none' if hidden }}" data-state="{{ ref.decision or 'open' }}" data-parent-key="{{ ref.parent_key }}">
+  <td class="mono text-nowrap">{{ ref.parent_key }}</td>
+  <td class="cell-truncate" style="max-width: 12rem;">
+    {% for c in ref.children[:3] %}
+    <a class="mono me-1" href="/projects/{{ project.slug }}/requirements/{{ c.id }}">{{ c.req_key }}</a>
+    {% endfor %}
+    {% if ref.children|length > 3 %}<span class="text-muted small">+{{ ref.children|length - 3 }} more</span>{% endif %}
+  </td>
+  {# What the reference is about can only be read off the requirement citing
+     it — the parent itself has no row in this project. #}
+  <td class="wrap-cell">
+    {% for c in ref.children[:3] %}
+    <div{% if not loop.first %} class="mt-1 pt-1 border-top"{% endif %}>
+      {% if ref.children|length > 1 %}<span class="mono text-muted me-1">{{ c.req_key }}</span>{% endif %}
+      {% if c.title %}<span class="fw-semibold">{{ c.title }}</span> — {% endif %}{{ c.definition }}
+    </div>
+    {% endfor %}
+    {% if ref.children|length > 3 %}
+    <div class="text-muted small mt-1">+{{ ref.children|length - 3 }} further referencing requirement(s)</div>
+    {% endif %}
+  </td>
+  <td>
+    <span class="badge text-bg-warning" data-badge="open">to review</span>
+    <span class="badge text-bg-primary" data-badge="missing_doc">document missing</span>
+    <span class="badge text-bg-success" data-badge="external">legit external</span>
+  </td>
+  <td style="min-width: 11rem;">
+    <input class="form-control form-control-sm" name="note" form="pk-{{ ref.parent_key }}"
+           value="{{ ref.note }}" placeholder="note (optional)">
+  </td>
+  <td class="text-end text-nowrap">
+    <form id="pk-{{ ref.parent_key }}" method="post" class="d-inline" data-async
+          action="/projects/{{ project.slug }}/parent-keys/decision">
+      <input type="hidden" name="parent_key" value="{{ ref.parent_key }}">
+    </form>
+    <button class="btn btn-sm btn-outline-success" form="pk-{{ ref.parent_key }}"
+            data-act="external" name="decision" value="external">Legit external</button>
+    <button class="btn btn-sm btn-outline-primary" form="pk-{{ ref.parent_key }}"
+            data-act="missing_doc" name="decision" value="missing_doc">Document missing</button>
+    <button class="btn btn-sm btn-outline-secondary" form="pk-{{ ref.parent_key }}"
+            data-act="open" name="decision" value="" title="Back to review">Clear</button>
+  </td>
+</tr>
+{% endmacro %}
+
+{% block content %}
+{% set nav_active = 'resolve' %}
+{% include "_project_nav.html" %}
+
+<p class="text-muted">
+  Two reviews keep the trace closed:
+  <strong>parent references</strong> (trace up) that don't resolve within the project —
+  decide <em>legit external requirement</em> or <em>document still to be imported</em> —
+  and <strong>requirements without flowdown</strong> (trace down) —
+  decide <em>needs implementation</em> or <em>not applicable</em> (no further trace down needed).
+  Both resolve automatically once the missing link exists.
+</p>
+
+{% set parent_count = parents.unreviewed|length %}
+<div class="alert alert-warning py-2" data-banner="pending" {% if not (open_count or parent_count) %}hidden{% endif %}>
+  <span data-total="parents">{{ parent_count }}</span> parent reference(s) and
+  <span data-total="requirements">{{ open_count }}</span> requirement(s) without flowdown awaiting review.
+</div>
+<div class="alert alert-success py-2" data-banner="clear" {% if open_count or parent_count %}hidden{% endif %}>
+  Nothing awaiting review — all parent references and flowdowns are resolved.
+</div>
+
+<div class="card mb-4" data-review="parents">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <span>Unresolved parent references <span class="text-muted small">(trace up)</span></span>
+    <span class="small text-muted">
+      <span data-count-state="open">{{ parents.unreviewed|length }}</span> to review ·
+      <span data-count-state="missing_doc">{{ parents.missing_doc|length }}</span> document missing ·
+      <span data-count-state="external">{{ parents.external|length }}</span> legit external
+    </span>
+  </div>
+  {% if parents.top_documents and parents.top_refs %}
+  <div class="card-body py-2 border-bottom">
+    <details>
+      <summary class="text-muted small">
+        {{ parents.top_refs|length }} distinct parent reference(s) of the most abstract document
+        ({{ parents.top_documents|map(attribute='label')|join(', ') }}) — external by definition,
+        listed for checking only.
+      </summary>
+      <div class="mt-2">
+        {% for key, count in parents.top_refs %}<span class="badge text-bg-light text-muted me-1 mb-1 mono">{{ key }}{% if count > 1 %} ×{{ count }}{% endif %}</span>{% endfor %}
+      </div>
+    </details>
+  </div>
+  {% endif %}
+  {% if parents.origins %}
+  <div class="card-body py-2 border-bottom">
+    <p class="text-muted small mb-0">
+      {{ parents.origins|map(attribute=1)|sum }} requirement(s) state <span class="mono">Created</span> as their ParentID
+      ({% for doc, count in parents.origins %}{{ doc.label }} {{ count }}{% if not loop.last %} · {% endif %}{% endfor %})
+      — they originate in that document, so there is no parent to resolve and no document missing.
+    </p>
+  </div>
+  {% endif %}
+  {% if parents.unparsed %}
+  <div class="card-body py-2 border-bottom">
+    <details>
+      <summary class="text-muted small">
+        {{ parents.unparsed|map(attribute='children')|map('length')|sum }} requirement(s) whose ParentID cell holds
+        text that is not an identifier ({{ parents.unparsed|length }} distinct) — not traced,
+        listed so the source document can be corrected.
+      </summary>
+      <table class="table table-sm mt-2 mb-0">
+        <thead><tr><th style="width: 22rem">Cell text</th><th>Requirements</th></tr></thead>
+        <tbody>
+          {% for u in parents.unparsed %}
+          <tr>
+            <td class="wrap-cell">{{ u.text }}</td>
+            <td class="cell-truncate">
+              {% for c in u.children[:5] %}
+              <a class="mono me-1" href="/projects/{{ project.slug }}/requirements/{{ c.id }}">{{ c.req_key }}</a>
+              {% endfor %}
+              {% if u.children|length > 5 %}<span class="text-muted small">+{{ u.children|length - 5 }} more</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  </div>
+  {% endif %}
+  {% if special_values %}
+  <div class="card-body py-2 border-bottom">
+    <details>
+      <summary class="text-muted small">
+        {{ special_values|map(attribute='requirements')|map('length')|sum }} Compliance / Applicability value(s)
+        hold line breaks or control characters ({{ special_values|length }} distinct) — shown as they will read
+        once cleaned, which happens on the next import of that document or when the value is edited.
+      </summary>
+      <table class="table table-sm mt-2 mb-0">
+        <thead><tr><th style="width: 11rem">Column</th><th style="width: 11rem">Reads as</th><th>Requirements</th></tr></thead>
+        <tbody>
+          {% for v in special_values %}
+          <tr>
+            <td class="text-muted small">{{ v.column }}</td>
+            <td class="mono">{{ v.cleaned }}</td>
+            <td class="cell-truncate">
+              {% for r in v.requirements[:5] %}
+              <a class="mono me-1" href="/projects/{{ project.slug }}/requirements/{{ r.id }}">{{ r.req_key }}</a>
+              {% endfor %}
+              {% if v.requirements|length > 5 %}<span class="text-muted small">+{{ v.requirements|length - 5 }} more</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  </div>
+  {% endif %}
+  {% set all_refs = parents.unreviewed + parents.missing_doc + parents.external %}
+  {% if all_refs %}
+  <div class="table-responsive">
+    <table class="table table-hover table-reqs mb-0" data-storage-key="resolve-parents">
+      <colgroup>
+        <col style="width: 11rem">
+        <col style="width: 12rem">
+        <col>
+        <col style="width: 9rem">
+        <col style="width: 11rem">
+        <col style="width: 21rem">
+      </colgroup>
+      <thead>
+        <tr>
+          <th>Parent key</th><th>Referenced by</th>
+          <th>Definition <span class="fw-normal small">of the referencing requirement</span></th>
+          <th>Status</th><th>Note</th><th></th>
+        </tr>
+      </thead>
+      {% for prefix, refs in all_refs|sort(attribute='parent_key')|groupby('prefix') %}
+      {% set has_open = refs|selectattr('decision', 'eq', '')|list %}
+      <tbody class="req-group">
+        <tr class="group-header" data-group-toggle>
+          <td colspan="4" class="fw-semibold">
+            <button type="button" class="btn btn-sm btn-link p-0 me-1 group-toggle-btn"
+                    aria-expanded="{{ 'true' if has_open else 'false' }}">
+              <span class="group-caret">{{ '▼' if has_open else '▶' }}</span>
+            </button>
+            {{ prefix }}… <span class="text-muted fw-normal small">{{ refs|length }} reference(s)</span>
+          </td>
+          <td colspan="2" class="text-end text-nowrap">
+            {% if refs|length > 1 %}
+            <form id="pkg-{{ prefix }}" method="post" class="d-inline" data-async
+                  action="/projects/{{ project.slug }}/parent-keys/decision">
+              <input type="hidden" name="prefix" value="{{ prefix }}">
+            </form>
+            <span data-group-actions="open" {% if not has_open %}hidden{% endif %}>
+              <button class="btn btn-sm btn-outline-success" form="pkg-{{ prefix }}"
+                      name="decision" value="external" title="Mark every unreviewed key of this group">All legit external</button>
+              <button class="btn btn-sm btn-outline-primary" form="pkg-{{ prefix }}"
+                      name="decision" value="missing_doc" title="Mark every unreviewed key of this group">All document missing</button>
+            </span>
+            <span data-group-actions="decided" {% if not refs|rejectattr('decision', 'eq', '')|list %}hidden{% endif %}>
+              <button class="btn btn-sm btn-outline-secondary" form="pkg-{{ prefix }}"
+                      name="decision" value="" title="Clear every decision of this group">Clear group</button>
+            </span>
+            {% endif %}
+          </td>
+        </tr>
+        {% for ref in refs %}{{ parent_row(ref, hidden=not has_open) }}{% endfor %}
+      </tbody>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <div class="card-body text-muted py-2">
+    Every ParentID in derived documents resolves within the project.
+  </div>
+  {% endif %}
+</div>
+
+{# Check-only, like the unparsed references: the edge still traces. Whether a
+   sibling reference should count as a parent at all is the project owner's
+   call, so it is surfaced rather than defaulted. #}
+{% if same_level %}
+<div class="card mb-4" data-review="same-level">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <span>
+      Parent references that don't point upward
+      <span class="badge text-bg-secondary">{{ same_level|length }}</span>
+    </span>
+    <span class="text-muted small">check only — the fix belongs in the source document</span>
+  </div>
+  <div class="card-body py-2 text-muted small">
+    These ParentID values resolve to a requirement that is not above the child —
+    the same document, or a document at the same level. That covers two
+    different things: a document's own internal flowdown, which is fine, and a
+    cross-reference to a neighbour that was never meant as a parent, which
+    credits the neighbour's implementers to this requirement's trace as well.
+    Only you can tell them apart, so nothing is changed here — the edge still
+    traces either way.
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover table-reqs mb-0">
+      <colgroup><col style="width: 12rem"><col style="width: 12rem"><col><col style="width: 9rem"></colgroup>
+      <thead>
+        <tr><th>Requirement</th><th>Names as parent</th><th>Definition</th><th>Level</th></tr>
+      </thead>
+      <tbody>
+        {% for ref in same_level %}
+        <tr>
+          <td class="mono text-nowrap">
+            <a href="/projects/{{ project.slug }}/requirements/{{ ref.child.id }}">{{ ref.child.req_key }}</a>
+            <div class="text-muted small">{{ ref.child.document.label }}</div>
+          </td>
+          <td class="mono text-nowrap">
+            <a href="/projects/{{ project.slug }}/requirements/{{ ref.parent.id }}">{{ ref.parent.req_key }}</a>
+            <div class="text-muted small">{{ ref.parent.document.label }}</div>
+          </td>
+          <td class="wrap-cell">
+            {% if ref.child.title %}<span class="fw-semibold">{{ ref.child.title }}</span> — {% endif %}{{ ref.child.definition }}
+          </td>
+          <td class="small text-muted">{{ 'same document' if ref.same_document else 'same level' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{# Check-only as well: the ParentID cell is the source document's, so the
+   re-bind happens there. What this adds is where to look. #}
+{% if lost %}
+<div class="card mb-4" data-review="lost-parents">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <span>
+      Parent references lost to a withdrawn requirement
+      <span class="badge text-bg-secondary">{{ lost|length }}</span>
+    </span>
+    <span class="text-muted small">check only — the fix belongs in the source document</span>
+  </div>
+  <div class="card-body py-2 text-muted small">
+    These requirements name a parent that was deleted, or that sits in a superseded document, and trace to
+    nothing that took its place. <em>Named</em>: a current requirement whose own history gives the old
+    identifier. <em>Same text</em> / <em>similar text</em>: a current requirement that reads like the old one
+    under a new identifier — nobody recorded the link, so read both before re-binding.
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover table-reqs mb-0">
+      <colgroup><col style="width: 12rem"><col style="width: 13rem"><col><col style="width: 45%"></colgroup>
+      <thead>
+        <tr><th>Requirement</th><th>Names as parent</th><th>Withdrawn text</th><th>Found in the current document</th></tr>
+      </thead>
+      <tbody>
+        {% for ref in lost %}
+        <tr>
+          <td class="mono text-nowrap">
+            <a href="/projects/{{ project.slug }}/requirements/{{ ref.child.id }}">{{ ref.child.req_key }}</a>
+            <div class="text-muted small">{{ ref.child.document.label }}</div>
+          </td>
+          <td class="mono text-nowrap">
+            <a href="/projects/{{ project.slug }}/requirements/{{ ref.parent.id }}"><s>{{ ref.parent.req_key }}</s></a>
+            <div class="text-muted small">{{ ref.parent.document.label }}{% if ref.parent.document.id != ref.scope.id %} → {{ ref.scope.label }}{% endif %}</div>
+          </td>
+          <td class="wrap-cell small">{{ ref.parent.definition }}</td>
+          <td class="wrap-cell small">
+            {% for s in ref.successors %}
+            <div{% if not loop.first %} class="mt-1 pt-1 border-top"{% endif %}>
+              <a class="mono" href="/projects/{{ project.slug }}/requirements/{{ s.requirement.id }}">{% if s.requirement.status == 'deleted' %}<s>{{ s.requirement.req_key }}</s>{% else %}{{ s.requirement.req_key }}{% endif %}</a>
+              {% if s.basis == 'named' and s.requirement.status == 'deleted' %}<span class="badge text-bg-secondary">named, but deleted too</span>
+              {% elif s.basis == 'named' %}<span class="badge text-bg-primary">named</span>
+              {% elif s.score >= 0.9 %}<span class="badge text-bg-primary">same text {{ '%.2f'|format(s.score) }}</span>
+              {% else %}<span class="badge text-bg-light border">similar text {{ '%.2f'|format(s.score) }}</span>{% endif %}
+              {{ s.requirement.definition }}
+            </div>
+            {% else %}
+            <span class="text-muted">nothing in {{ ref.scope.label }} names it or reads like it</span>
+            {% endfor %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<h2 class="h6 text-muted mt-4 mb-2">Requirements without flowdown <span class="fw-normal">(trace down)</span></h2>
+
+{% for g in groups %}
+<div class="card mb-4" data-review="flowdown">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <span>
+      {{ g.document.label }}
+      {% if g.document.title %}<span class="text-muted">— {{ g.document.title }}</span>{% endif %}
+    </span>
+    <span class="small text-muted">
+      {{ g.traced_count }} traced down ·
+      <span data-count-state="implement">{{ g.implement|length }}</span> to implement ·
+      <span data-count-state="not_applicable">{{ g.not_applicable|length }}</span> not applicable ·
+      <span data-count-state="open">{{ g.unreviewed|length }}</span> to review
+    </span>
+  </div>
+  {% if g.unreviewed or g.implement or g.not_applicable %}
+  <div class="table-responsive">
+    <table class="table table-hover table-reqs mb-0" data-storage-key="resolve-flowdown">
+      <colgroup>
+        <col style="width: 9rem">
+        <col style="width: 14rem">
+        <col>
+        <col style="width: 9rem">
+        <col style="width: 13rem">
+        <col style="width: 21rem">
+      </colgroup>
+      <thead>
+        <tr><th>ID</th><th>Title</th><th>Definition</th><th>Status</th><th>Note</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for r in g.unreviewed %}{{ row(r) }}{% endfor %}
+        {% for r in g.implement %}{{ row(r) }}{% endfor %}
+        {% for r in g.not_applicable %}{{ row(r) }}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card-body text-muted py-2">All active requirements of this document are traced down.</div>
+  {% endif %}
+</div>
+{% else %}
+<div class="card"><div class="card-body text-muted text-center py-4">
+  No documents yet — <a href="/projects/{{ project.slug }}/import">import a requirements file</a> first.
+</div></div>
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}<script src="{{ static_url('resolve-actions.js') }}"></script>{% endblock %}

@@ -1,0 +1,105 @@
+{#
+  One requirement as a table row, in the current column order.
+
+  Rendered both inline by requirements_table.html and on its own by the /row
+  endpoint when a Direct Link is expanded, so an expanded row is literally that
+  requirement's row — same columns, same order, same widths.
+
+  expanded=true drops the interactive parts (inputs, expand buttons, actions):
+  an expanded row is a read-only look at a neighbour, not a second edit surface.
+
+  Every column is always emitted; visibility is a client-side class toggle.
+#}
+<tr class="{{ 'link-row link-row-' ~ rel if expanded }}{{ ' table-danger text-decoration-line-through' if r.status == 'deleted' }}"
+    data-req-id="{{ r.id }}"{% if expanded %} data-rel="{{ rel }}"{% endif %}>
+  {% for c in columns %}
+  <td class="c-{{ c.key }}{{ ' cell-truncate' if c.kind == 'text' }}{{ ' text-end text-nowrap' if c.kind == 'actions' }}">
+    {%- if c.kind == 'key' -%}
+      <span class="mono text-nowrap{{ ' ps-3' if expanded }}">
+        {%- if expanded %}{{ '↑' if rel == 'parent' else '↓' }} {% endif -%}
+        {{ r.req_key }}
+      </span>
+      {%- if not expanded and orphaned.get(r.id) %}<span class="badge text-bg-warning ms-1"
+        title="Every upward flowdown path for this requirement has been deleted — a direct parent, or an ancestor further up, is gone">orphaned</span>{% endif -%}
+      {%- if expanded %}<div class="text-muted small ps-3">{{ rel }}, {{ 'from' if rel == 'parent' else 'in' }} {{ r.document.label }}</div>{% endif -%}
+
+    {%- elif c.kind == 'parents' -%}
+      {%- if not expanded -%}
+        {% for p in rlinks.parents %}<button type="button" class="btn btn-sm btn-link p-0 me-1 link-toggle{{ ' text-decoration-line-through text-danger' if p.status == 'deleted' }}"
+          data-req-id="{{ p.id }}" data-rel="parent" data-target-row="parent-{{ r.id }}-{{ p.id }}"
+          {%- if p.status == 'deleted' %} title="This parent has been deleted"{% endif %}>{{ p.req_key }}</button>{% endfor %}
+        {% if rlinks.origin %}<span class="badge text-bg-light text-muted me-1" title="ParentID says “Created” — this requirement originates in {{ document.label }}, it has no parent to resolve">origin</span>{% endif %}
+        {% for ext in rlinks.external_parents %}
+          {% if top_doc %}<span class="badge text-bg-light text-muted me-1" title="external — most abstract document, parents not verifiable in this project">{{ ext }}</span>
+          {% elif parent_decisions.get(ext) == 'external' %}<span class="badge text-bg-light text-muted me-1" title="legit external requirement">{{ ext }}</span>
+          {% elif parent_decisions.get(ext) == 'missing_doc' %}<span class="badge text-bg-primary me-1" title="in a document still to be imported">{{ ext }}</span>
+          {% else %}<span class="badge text-bg-warning me-1" title="unresolved — review in the Resolve view">{{ ext }}</span>
+          {% endif %}
+        {% endfor %}
+      {%- endif -%}
+
+    {%- elif c.kind == 'children' -%}
+      {%- if not expanded -%}
+        {% for ch in rlinks.children %}<button type="button" class="btn btn-sm btn-link p-0 me-1 link-toggle{{ ' text-decoration-line-through text-danger' if ch.status == 'deleted' }}"
+          data-req-id="{{ ch.id }}" data-rel="child" data-target-row="child-{{ r.id }}-{{ ch.id }}"
+          {%- if ch.status == 'deleted' %} title="This child has been deleted"{% endif %}>{{ ch.req_key }}</button>{% endfor %}
+      {%- endif -%}
+
+    {%- elif c.kind == 'prose' -%}
+      <div class="cell-clamp">{{ r|attr(c.attr) }}</div>
+
+    {%- elif c.kind == 'prose-edit' -%}
+      {%- if expanded -%}
+        <div class="cell-clamp">{{ r|attr(c.attr) }}</div>
+      {%- else -%}
+        <div class="cell-clamp cell-editable" data-field="{{ c.attr }}"
+             title="click to read in full and edit">{{ r|attr(c.attr) }}</div>
+      {%- endif -%}
+
+    {%- elif c.kind == 'annotation' -%}
+      {%- if expanded -%}
+        <span class="small">{{ r|attr(c.attr) }}</span>
+      {%- else -%}
+        <input class="form-control form-control-sm" name="{{ c.attr }}" form="inline-{{ r.id }}"
+               value="{{ r|attr(c.attr) }}"{% if c.key == 'compliance' %} placeholder="C/PC/NC"{% endif %}>
+        {%- if c.key == 'applicability' and t and t.up_applicability %}
+        <div class="text-secondary small">↑ {{ t.up_applicability }}{% if t.up_applicability_deeper %}
+          <span class="deeper" title="{{ t.up_applicability_deeper }} requirement(s) deeper than the Direct Links below contribute to this value">+{{ t.up_applicability_deeper }}</span>{% endif %}</div>
+        {%- endif -%}
+        {%- if c.key == 'compliance' and t and t.up_compliance %}
+        <div class="text-secondary small">↑ {{ t.up_compliance }}{% if t.up_compliance_deeper %}
+          <span class="deeper" title="{{ t.up_compliance_deeper }} requirement(s) deeper than the Direct Links below contribute to this value">+{{ t.up_compliance_deeper }}</span>{% endif %}</div>
+        {%- endif -%}
+      {%- endif -%}
+
+    {%- elif c.kind == 'traced' -%}
+      {%- if not expanded and t -%}
+        <span class="text-secondary small">
+          {%- if c.key == 'down_applicability' -%}
+            {{ t.down_applicability }}{% if t.down_applicability_deeper %}
+            <span class="deeper" title="{{ t.down_applicability_deeper }} requirement(s) deeper than the Direct Links above contribute to this value">+{{ t.down_applicability_deeper }}</span>{% endif %}
+          {%- else -%}
+            {{ t.down_compliance }}{% if t.down_compliance_deeper %}
+            <span class="deeper" title="{{ t.down_compliance_deeper }} requirement(s) deeper than the Direct Links above contribute to this value">+{{ t.down_compliance_deeper }}</span>{% endif %}
+          {%- endif -%}
+        </span>
+      {%- endif -%}
+
+    {%- elif c.kind == 'actions' -%}
+      {%- if not expanded -%}
+        <form id="inline-{{ r.id }}" method="post"
+              action="/projects/{{ project.slug }}/requirements/{{ r.id }}/inline" class="d-inline"></form>
+        <button class="btn btn-sm btn-outline-success" form="inline-{{ r.id }}"
+                title="Save this row's edits">Save</button>
+        <a class="btn btn-sm btn-outline-primary" href="/projects/{{ project.slug }}/requirements/{{ r.id }}">Edit</a>
+      {%- else -%}
+        <a class="btn btn-sm btn-outline-primary" href="/projects/{{ project.slug }}/requirements/{{ r.id }}">Edit</a>
+      {%- endif -%}
+
+    {%- else -%}
+      {{ r|attr(c.attr) }}
+    {%- endif -%}
+  </td>
+  {% endfor %}
+  <td class="c-spacer"></td>
+</tr>
