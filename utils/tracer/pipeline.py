@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import configparser
 import logging
+import os
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
@@ -106,23 +107,34 @@ def _build_generated_config(
 
 
 def write_generated_trace_config(output_path: Path, config: TracerConfig) -> None:
-    """Persist the generated config so the pipeline remains reproducible."""
+    """Persist the generated config so the pipeline remains reproducible.
+
+    Paths are written relative, never absolute, so the file can be committed
+    without leaking the local directory layout: sources relative to the cfg's
+    own folder (load_config resolves them from there), output_dir relative to
+    the working directory (that is how the pipeline reads it).
+    """
+    # ponytail: output_dir is relative to the cwd the pipeline ran from; run it
+    # from the repo root, or the path walks up out of the repo.
+    def rel(path: str) -> str:
+        return os.path.relpath(path, output_path.parent)
+
     parser = configparser.ConfigParser()
     parser.optionxform = str
 
     parser["general"] = {
-        "output_dir": config.output_dir,
+        "output_dir": os.path.relpath(config.output_dir),
         "debug": str(config.debug).lower(),
     }
     parser["sources"] = {
-        entry.label: entry.filepath for entry in config.sources
+        entry.label: rel(entry.filepath) for entry in config.sources
     }
     parser["hierarchy"] = {
         "order": ", ".join(config.hierarchy)
     }
     if config.extra_links:
         parser["extra_links"] = {
-            entry.label: entry.filepath for entry in config.extra_links
+            entry.label: rel(entry.filepath) for entry in config.extra_links
         }
     parser["export"] = {
         "ancestry_xlsx": config.export_xlsx

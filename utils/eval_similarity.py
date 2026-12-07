@@ -1,7 +1,7 @@
 import csv
 import matplotlib.pyplot as plt
 
-ifile = r"/home/christopher/RM/similarity_debug_output.csv"
+ifile = "similarity_debug_output.csv"  # written by text_similarity_checker into the working directory
 
 with open(ifile, 'r') as debug_file:
     reader = csv.DictReader(debug_file, delimiter=';')
