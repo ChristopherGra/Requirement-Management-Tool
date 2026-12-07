@@ -14,6 +14,19 @@ log = logging.getLogger(__name__)
 _CSV_ALIASES = {k: v for k, v in COLUMN_MAPPING.items()}
 
 
+def _sniff_delimiter(filepath: str) -> str:
+    """Detect the column delimiter of a CSV/TSV file from its header line.
+
+    Files written by this project use ';', but external exports may use ',' or
+    tabs, so the delimiter is read from the file rather than guessed from its name.
+    """
+    with open(filepath, "r", encoding="utf-8-sig", errors="replace", newline="") as fh:
+        header = fh.readline()
+    counts = {d: header.count(d) for d in (";", "\t", ",")}
+    best = max(counts, key=counts.get)
+    return best if counts[best] else ","
+
+
 def load_requirements(
     filepath: str,
     sheet: Optional[str],
@@ -40,10 +53,10 @@ def load_requirements(
 
     fname = path.name.upper()
     if ".CSV" in fname or ".TSV" in fname:
-        delim = ";" if "SEMICOLON" in fname or "SC" in fname else ","
+        delim = _sniff_delimiter(filepath)
         df = pd.read_csv(filepath, sep=delim, dtype=str, keep_default_na=False)
-        # Apply column aliases (case-insensitive) so DOORS names are used downstream
-        df = df.rename(columns={c: _CSV_ALIASES[c.lower()] for c in df.columns if c.lower() in _CSV_ALIASES})
+        # Synthesise RequirementID *before* aliasing: the template refers to raw
+        # column names, some of which are themselves aliases (e.g. Ver -> Verification).
         if id_template:
             col_lk = {c.lower(): c for c in df.columns}
             parts = re.split(r"\{[^}]+\}", id_template)
@@ -51,9 +64,16 @@ def load_requirements(
             ids = pd.Series([parts[0]] * len(df), index=df.index)
             for i, ph in enumerate(phs):
                 col = col_lk.get(ph.lower())
+                if col is None:
+                    log.warning(
+                        "  Template placeholder '{%s}' matches no column in %s — "
+                        "IDs will be missing that part", ph, path.name
+                    )
                 ids = ids + (df[col].astype(str).str.strip() if col else "") + parts[i + 1]
             df["RequirementID"] = ids
             log.info("  Synthesised RequirementID using template: %s", id_template)
+        # Apply column aliases (case-insensitive) so DOORS names are used downstream
+        df = df.rename(columns={c: _CSV_ALIASES[c.lower()] for c in df.columns if c.lower() in _CSV_ALIASES})
         entries = _entries_from_df(df, label, source_name=path.name)
         log.info("  Loaded %d requirements as '%s'", len(entries), label)
         return entries
